@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 320" role="img" aria-labelledby="title desc">
+<title id="title">T3POde: Rise of the Asks</title>
+<desc id="desc">A minimal gold droid eye beside the T3POde wordmark.</desc>
+<rect width="1000" height="320" fill="#10151b"/>
+<!-- simple droid eye -->
+<g transform="translate(74 64)">
+  <path d="M24 96a76 76 0 0 1 152 0v57H24z" fill="none" stroke="#e7bc60" stroke-width="12"/>
+  <path d="M43 101h114v42H43z" fill="#c5cdd0"/>
+  <circle cx="129" cy="122" r="14" fill="#ee3f46"/>
+</g>
+<text x="290" y="157" fill="#e7bc60" font-family="Arial,Helvetica,sans-serif" font-size="104" font-weight="800" letter-spacing="-5">T3POde</text>
+<path d="M294 187h570" stroke="#ee3f46" stroke-width="4"/>
+<text x="298" y="246" fill="#f1f0eb" font-family="Arial,Helvetica,sans-serif" font-size="38" font-weight="700" letter-spacing="2">RISE OF THE ASKS</text>
+</svg>

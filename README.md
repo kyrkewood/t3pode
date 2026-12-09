@@ -1,10 +1,10 @@
 <p align="center">
   <a href="https://t3.codes">
-    <img src="./assets/prod/t3-black-web-icon-192x192.png" width="80" height="80" alt="T3 Code logo" />
+    <img src="./assets/fork/t3pode-logo.svg" width="500" alt="T3POde: Rise of the Asks" />
   </a>
 </p>
 
-<h1 align="center">T3 Code</h1>
+<p align="center">An ode to <a href="https://github.com/pingdotgg/t3code">T3 Code</a>: a fork that tells you which threads need you.</p>
 
 <p align="center">The open-source control plane for coding agents.</p>
 
