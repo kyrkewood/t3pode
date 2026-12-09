@@ -153,6 +153,7 @@ export interface EnvironmentThreadShell {
   readonly title: string;
   readonly providerInstanceId: ProviderInstanceId;
   readonly modelSelection: OrchestrationV2ThreadShell["modelSelection"];
+  readonly modelRoute?: OrchestrationV2ThreadShell["modelRoute"];
   readonly runtimeMode: OrchestrationV2ThreadShell["runtimeMode"];
   readonly interactionMode: OrchestrationV2ThreadShell["interactionMode"];
   readonly branch: string | null;
@@ -356,6 +357,7 @@ export function presentThreadShell(
     ...(thread.lastVisitedAt === undefined
       ? {}
       : { lastVisitedAt: nullableIso(thread.lastVisitedAt) }),
+    ...(thread.modelRoute == null ? {} : { modelRoute: thread.modelRoute }),
     opens: thread.opens ?? null,
     titleRegeneration:
       thread.titleRegeneration == null

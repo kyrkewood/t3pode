@@ -38,6 +38,8 @@ import {
   resolveProjectDefaultProviderModelSelection,
 } from "./providerInstances";
 import { sortModelsForProviderInstance } from "./modelOrdering";
+import { AUTO_MODEL_SLUG } from "@t3tools/contracts";
+import { resolveModelRouteTiers } from "@t3tools/shared/modelRouting";
 import { resolveModelShortName } from "@t3tools/client-runtime/provider-clients";
 
 export const MAX_CUSTOM_MODEL_LENGTH = 256;
@@ -245,6 +247,17 @@ export function getAppModelOptionsForInstance(
     selectedModel,
     preferences.hiddenModels,
   );
+}
+
+/** Leads with Auto where the provider's catalog can tell its tiers apart. Only a launch resolves it. */
+export function withAutoModelOption<Option>(
+  entry: ProviderInstanceEntry,
+  options: ReadonlyArray<Option>,
+  label: string,
+): ReadonlyArray<Option | AppModelOption> {
+  return resolveModelRouteTiers(entry.snapshot) === null
+    ? options
+    : [{ slug: AUTO_MODEL_SLUG, name: label, isCustom: false }, ...options];
 }
 
 export function resolveAppModelSelection(

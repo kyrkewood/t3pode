@@ -140,6 +140,24 @@ returns to the remembered selection.
 
 Leaving reasoning level or service tier unset uses the provider's own configuration.
 
+## Let Auto pick the model
+
+Choose **Auto** at the top of a provider's models in a new thread, or as the default model in
+Settings. When you send the first message, T3 Code asks your text generation model
+(**Settings → Threads → Text generation model**) how demanding the work is and starts the thread
+on one of that provider's models:
+
+- **Quick**: small work with an obvious path. Uses the provider's cheaper model, such as Haiku or
+  Luna, or a lower reasoning level when it has none.
+- **Standard**: the provider's default model.
+- **Deep**: the default model one reasoning level up.
+
+Auto stays within the provider you chose. If the chosen model is at its usage limit, Auto uses the
+nearest tier that still has usage left. Hover the model picker to see which tier Auto chose and
+why. Auto picks once, when the thread starts; choose a model in the picker to change it later.
+Choosing it adds a short wait before the first turn starts. Auto is not offered for providers whose
+models it cannot tell apart.
+
 ## Quote an assistant response
 
 On web and desktop, select text within one assistant response and choose

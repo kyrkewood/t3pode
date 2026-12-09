@@ -23,6 +23,7 @@ import {
   MessageId,
   RunId,
   ProjectId,
+  AUTO_MODEL_SLUG,
   ProviderDriverKind,
   ProviderInstanceId,
   OrchestrationV2ThreadProjectionJson,
@@ -149,6 +150,7 @@ interface HarnessOptions {
   readonly runSetup?: ProjectSetupScriptRunner.ProjectSetupScriptRunner["Service"]["runForThread"];
   readonly generateTitle?: TextGeneration.TextGeneration["Service"]["generateThreadTitle"];
   readonly generateBranchName?: TextGeneration.TextGeneration["Service"]["generateBranchName"];
+  readonly generateModelRoute?: TextGeneration.TextGeneration["Service"]["generateModelRoute"];
   readonly serverSettings?: Parameters<typeof ServerSettings.layerTest>[0];
   readonly getLaunchSettings?: ServerSettings.ServerSettingsService["Service"]["getSettings"];
   readonly providers?: ReadonlyArray<ServerProvider>;
@@ -256,6 +258,9 @@ function makeHarness(options: HarnessOptions = {}) {
     Layer.mock(TextGeneration.TextGeneration)({
       generateThreadTitle,
       generateBranchName,
+      ...(options.generateModelRoute === undefined
+        ? {}
+        : { generateModelRoute: options.generateModelRoute }),
     }),
     layerServerSettings,
     ProviderRegistryMock.layer(options.providers),
@@ -932,6 +937,80 @@ it.effect("keeps native maintenance commands out of steering and restart message
       }
     }).pipe(Effect.provide(harness.layer));
   }),
+);
+
+it.effect(
+  "launches an Auto pick on the routed model and drops the route when the model changes",
+  () =>
+    Effect.gen(function* () {
+      const harness = makeHarness({
+        adapters: [claudeAdapter],
+        providers: [
+          {
+            instanceId: claudeModelSelection.instanceId,
+            driver: ProviderDriverKind.make("claudeAgent"),
+            enabled: true,
+            installed: true,
+            version: null,
+            status: "ready",
+            auth: { status: "authenticated" },
+            checkedAt: "2026-12-01T00:00:00.000Z",
+            models: [
+              {
+                slug: "claude-opus-5-5",
+                name: "Opus",
+                isCustom: false,
+                isDefault: true,
+                capabilities: null,
+              },
+              { slug: "claude-haiku-5-5", name: "Haiku", isCustom: false, capabilities: null },
+            ],
+            slashCommands: [],
+            skills: [],
+          },
+        ],
+        generateModelRoute: (input) =>
+          Effect.succeed({ tier: "quick", reason: `Classified: ${input.message}` }),
+      });
+      yield* Effect.gen(function* () {
+        const launches = yield* ThreadLaunch.ThreadLaunchService;
+        const threads = yield* ThreadManagement.ThreadManagementService;
+        const launched = yield* launches.launch({
+          ...launchInput({ command: "command:auto", thread: "thread:auto", message: "Fix a typo" }),
+          modelSelection: { instanceId: claudeModelSelection.instanceId, model: AUTO_MODEL_SLUG },
+        });
+        const projection = yield* threads.getThreadProjection(launched.threadId);
+        const routed = { instanceId: claudeModelSelection.instanceId, model: "claude-haiku-5-5" };
+        assert.deepEqual(projection.thread.modelSelection, routed);
+        assert.deepEqual(projection.thread.modelRoute, {
+          tier: "quick",
+          reason: "Classified: Fix a typo",
+        });
+        assert.deepEqual(projection.runs[0]?.modelSelection, routed);
+
+        yield* threads
+          .dispatch({
+            type: "thread.model-selection.set",
+            commandId: CommandId.make("command:auto:set-auto"),
+            threadId: launched.threadId,
+            modelSelection: { instanceId: claudeModelSelection.instanceId, model: AUTO_MODEL_SLUG },
+          })
+          .pipe(Effect.flip);
+        assert.deepEqual(
+          (yield* threads.getThreadProjection(launched.threadId)).thread.modelSelection,
+          routed,
+        );
+
+        yield* threads.dispatch({
+          type: "thread.model-selection.set",
+          commandId: CommandId.make("command:auto:set-opus"),
+          threadId: launched.threadId,
+          modelSelection: claudeModelSelection,
+        });
+        const changed = yield* threads.getThreadProjection(launched.threadId);
+        assert.isNull(changed.thread.modelRoute);
+      }).pipe(Effect.provide(harness.layer));
+    }),
 );
 
 it.effect("arms durable title generation after accepting the first message", () =>
