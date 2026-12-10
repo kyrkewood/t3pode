@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { detectAsk, extractNeedsYouLines } from "./askDetection.logic";
+import { detectAsk, extractNeedsYouLines } from "./askDetection.ts";
 
 describe("extractNeedsYouLines", () => {
   it("reads trailing marker lines in order", () => {
@@ -49,6 +49,7 @@ describe("detectAsk", () => {
     ["a closing question", "I changed the retry logic.\n\nShould I also update the docs?"],
     ["an invitation to review", "The PR is up.\n\nLet me know what you think."],
     ["a review hand-off", "Everything is implemented and ready for your review."],
+    ["a wait for approval", "Branch is pushed.\n\nGive me the go-ahead and I'll open a PR."],
     ["a fullwidth question mark", "リトライ処理を変更しました。\n\nドキュメントも更新しますか？"],
     ["an Arabic question mark", "تم تعديل الكود.\n\nهل تريد المتابعة؟"],
   ])("infers an ask from %s", (_label, text) => {
@@ -60,6 +61,8 @@ describe("detectAsk", () => {
     ["a question mid-message that was answered", "Why did it fail? The cache was stale.\n\nFixed."],
     ["a question inside a code block", "Run:\n```\nwhat is this?\n```\nDone."],
     ["an empty message", "   "],
+    ["the agent going ahead itself", "I went ahead and opened the PR."],
+    ["a go-ahead already given", 'Merged.\n\nI took "go for it" as the go-ahead to merge.'],
     [
       "a hand-off phrase inside a longer word",
       "Fixed it.\n\nThe cache should invalidate on write.",

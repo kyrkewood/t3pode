@@ -1,10 +1,10 @@
 import { scopedThreadKey, scopeThreadRef } from "@t3tools/client-runtime/environment";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/models";
 import { effectiveSnoozed } from "@t3tools/client-runtime/state/thread-settled";
+import { detectAsk, type DetectedAsk } from "@t3tools/shared/askDetection";
 import * as DateTime from "effect/DateTime";
 import { msg } from "gt-react";
 
-import { detectAsk, type DetectedAsk } from "./askDetection.logic";
 import {
   filterSidebarV2VisibleThreads,
   resolveThreadStatusPill,

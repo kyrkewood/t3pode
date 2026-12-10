@@ -1,4 +1,4 @@
-import type { AskPhrases } from "./types";
+import type { AskPhrases } from "./types.ts";
 
 export const pt_BR = {
   bounded: true,

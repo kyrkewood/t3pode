@@ -1,5 +1,5 @@
-import { ASK_PHRASES } from "./askPhrases";
-import type { AskPhrases } from "./askPhrases/types";
+import { ASK_PHRASES } from "./askPhrases/index.ts";
+import type { AskPhrases } from "./askPhrases/types.ts";
 
 /**
  * Finds an ask in the final assistant message when the agent raised none through the app.

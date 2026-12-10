@@ -253,6 +253,8 @@ export type ProjectionSettlementCandidate = Pick<
     readonly latestUserAuthoredMessageAt: DateTime.Utc | null;
     // Reset time when the latest run failed on a usage limit, else null.
     readonly latestRunLimitResetAt?: string | null;
+    // End of the latest message when it is a finished assistant message, else null.
+    readonly latestAssistantMessageTail?: string | null;
   };
 
 const ProjectionCheckpointContext = Schema.Struct({
@@ -1317,7 +1319,13 @@ type SettlementThreadRow = Pick<
   | "latest_run_completed_at"
   | "latest_user_message_at"
   | "latest_user_authored_message_at"
-> & { readonly latest_run_limit_reset_at: string | null };
+> & {
+  readonly latest_run_limit_reset_at: string | null;
+  readonly latest_assistant_message_tail: string | null;
+};
+
+// Ask detection reads only the closing lines, so settlement never loads a whole reply.
+const SETTLEMENT_MESSAGE_TAIL_CHARS = 2000;
 
 type ShellRunItemCountRow = {
   readonly thread_id: string;
@@ -8860,7 +8868,17 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, SqlClient.SqlClient> =
                   AND NOT ${isIdleCompactionMessage("message")}
                 ORDER BY message.updated_at DESC, message.message_id DESC
                 LIMIT 1
-              ) AS latest_user_authored_message_at
+              ) AS latest_user_authored_message_at,
+              (
+                SELECT CASE WHEN message.role = 'assistant' AND message.streaming = 0
+                  THEN substr(json_extract(message.payload_json, '$.text'), -${SETTLEMENT_MESSAGE_TAIL_CHARS})
+                END
+                FROM orchestration_v2_projection_messages message
+                WHERE message.thread_id = t.thread_id
+                  AND NOT ${isIdleCompactionMessage("message")}
+                ORDER BY message.created_at DESC, message.message_id DESC
+                LIMIT 1
+              ) AS latest_assistant_message_tail
             FROM orchestration_v2_projection_threads t
             LEFT JOIN orchestration_v2_projection_runs r ON r.run_id = (
               SELECT latest.run_id FROM orchestration_v2_projection_runs latest
@@ -8950,6 +8968,7 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, SqlClient.SqlClient> =
                       ? null
                       : DateTime.makeUnsafe(row.latest_user_message_at),
                   latestRunLimitResetAt: row.latest_run_limit_reset_at ?? null,
+                  latestAssistantMessageTail: row.latest_assistant_message_tail,
                   latestUserAuthoredMessageAt:
                     row.latest_user_authored_message_at === null
                       ? null

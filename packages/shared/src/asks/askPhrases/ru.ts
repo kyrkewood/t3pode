@@ -1,4 +1,4 @@
-import type { AskPhrases } from "./types";
+import type { AskPhrases } from "./types.ts";
 
 export const ru = {
   bounded: true,
