@@ -2585,6 +2585,76 @@ const commandReadsSkipSettledLeafNodes = Effect.gen(function* () {
   );
 });
 
+it.effect("settlement candidates carry only a finished reply's tail", () =>
+  Effect.gen(function* () {
+    const store = yield* ProjectionStore.ProjectionStoreV2;
+    const createdAt = DateTime.makeUnsafe("2026-12-05T18:00:00.000Z");
+    const threadId = ThreadId.make("thread:settlement-tail");
+    yield* store.apply({
+      id: EventId.make("event:settlement-tail:created"),
+      type: "thread.created",
+      threadId,
+      occurredAt: createdAt,
+      payload: {
+        createdBy: "user",
+        creationSource: "web",
+        id: threadId,
+        projectId: ProjectId.make("project:settlement-tail"),
+        title: "Settlement tail",
+        providerInstanceId,
+        modelSelection,
+        runtimeMode: "full-access",
+        interactionMode: "default",
+        branch: null,
+        worktreePath: null,
+        activeProviderThreadId: null,
+        lineage: { parentThreadId: null, relationshipToParent: null, rootThreadId: threadId },
+        forkedFrom: null,
+        createdAt,
+        updatedAt: createdAt,
+        archivedAt: null,
+        settledOverride: null,
+        settledAt: null,
+        lastVisitedAt: null,
+        deletedAt: null,
+      },
+    });
+    const message = (id: string, role: "user" | "assistant", minutes: number, streaming = false) =>
+      store.apply({
+        id: EventId.make(`event:settlement-tail:${id}:${streaming}`),
+        type: "message.updated",
+        threadId,
+        occurredAt: DateTime.add(createdAt, { minutes }),
+        payload: {
+          id: MessageId.make(`message:settlement-tail:${id}`),
+          threadId,
+          runId: null,
+          nodeId: null,
+          createdBy: role === "user" ? "user" : "agent",
+          creationSource: role === "user" ? "web" : "provider",
+          role,
+          text: role === "user" ? "Thanks" : `${"Context. ".repeat(400)}\n\nNeeds you: merge #216?`,
+          attachments: [],
+          streaming,
+          createdAt: DateTime.add(createdAt, { minutes }),
+          updatedAt: DateTime.add(createdAt, { minutes }),
+        },
+      });
+    const tail = Effect.gen(function* () {
+      const [candidate] = yield* store.getSettlementCandidates(threadId);
+      const text = candidate?.latestAssistantMessageTail;
+      return text == null ? null : [text.length, text.slice(-22)];
+    });
+
+    yield* message("reply", "assistant", 1, true);
+    assert.isNull(yield* tail);
+    yield* message("reply", "assistant", 1);
+    assert.deepEqual(yield* tail, [2000, "Needs you: merge #216?"]);
+    yield* message("answer", "user", 5);
+    assert.isNull(yield* tail);
+  }).pipe(Effect.provide(layerTest)),
+);
+
 const backgroundThreadUpdatesKeepTimestamp = Effect.gen(function* () {
   const store = yield* ProjectionStore.ProjectionStoreV2;
   const createdAt = DateTime.makeUnsafe("2026-10-06T14:00:00.000Z");
