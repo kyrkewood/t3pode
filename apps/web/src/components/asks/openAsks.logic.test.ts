@@ -1,9 +1,14 @@
-import { EnvironmentId, MessageId, ProjectId, ThreadId } from "@t3tools/contracts";
+import { EnvironmentId, MessageId, ProjectId, ScheduledTaskId, ThreadId } from "@t3tools/contracts";
 import * as DateTime from "effect/DateTime";
 import { describe, expect, it } from "vite-plus/test";
 
 import { makeThreadFixture, type ThreadFixtureOverrides } from "../../test-fixtures";
-import { deriveOpenAsks, groupOpenAsks, type OpenAskKind } from "./openAsks.logic";
+import {
+  deriveOpenAsks,
+  groupOpenAsks,
+  splitScheduledAsks,
+  type OpenAskKind,
+} from "./openAsks.logic";
 
 const NOW = "2026-03-09T12:00:00.000Z";
 const environmentId = EnvironmentId.make("environment-test");
@@ -195,5 +200,39 @@ describe("deriveOpenAsks with asks found in the last message", () => {
       thread("approval", { hasPendingApprovals: true }),
     ]);
     expect(asks.map((ask) => ask.thread.id)).toEqual(["approval", "marked", "failed"]);
+  });
+});
+
+describe("deriveOpenAsks for scheduled runs", () => {
+  const scheduledTaskId = ScheduledTaskId.make("scheduled-task:sweep");
+  function scheduled(base: ReturnType<typeof thread>) {
+    return {
+      ...base,
+      source: { ...base.source, latestUserMessageScheduledTaskId: scheduledTaskId },
+    };
+  }
+
+  it("lists each Needs you line of a scheduled run in the scheduled section", () => {
+    const sweep = scheduled(
+      withAssistantText(
+        thread("sweep", UNREAD),
+        "assistant",
+        "Digest.\n\nNeeds you: bump astro?\nNeeds you: merge #216?",
+      ),
+    );
+    const { scheduled: fromSweeps, other } = splitScheduledAsks(
+      derive([sweep, thread("typed", { hasPendingUserInput: true })]),
+    );
+    expect(fromSweeps.map((ask) => [ask.kind, ask.needsYouLines])).toEqual([
+      ["marked", ["bump astro?", "merge #216?"]],
+    ]);
+    expect(other.map((ask) => ask.thread.id)).toEqual(["typed"]);
+  });
+
+  it("skips a scheduled run that finished without asking anything", () => {
+    const quiet = scheduled(
+      withAssistantText(thread("quiet", UNREAD), "assistant", "No new work."),
+    );
+    expect(derive([quiet])).toEqual([]);
   });
 });

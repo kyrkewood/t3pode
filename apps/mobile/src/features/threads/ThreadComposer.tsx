@@ -2,6 +2,7 @@ import { Button } from "../../components/ui/Button";
 import * as Dialog from "../../components/ui/Dialog";
 import type { ComposerTextPaste } from "../../native/T3ComposerEditor.types";
 import { useAppearancePreferences } from "../settings/appearance/AppearancePreferencesProvider";
+import { replySuggestions } from "@t3tools/client-runtime/asks/open-asks";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
 import { settlePromise, squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
 import { AsyncResult } from "effect/reactivity";
@@ -60,6 +61,7 @@ import { scopeProjectRef } from "@t3tools/client-runtime/environment";
 import { SymbolView } from "../../components/ui/AppSymbol";
 import { AppText as Text } from "../../components/ui/AppText";
 import { ComposerAttachmentButton } from "./ComposerAttachmentButton";
+import { ComposerReplySuggestions } from "./ComposerReplySuggestions";
 import {
   ComposerAttachmentStrip,
   ComposerAttachmentThumbnail,
@@ -309,6 +311,13 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
     draftAttachments.length > 0 ||
     (queuedEdit?.existingAttachments.length ?? 0) > 0;
   const showStopAction = !hasContent && props.canStopThread && queuedEdit === null;
+  const replyChoices =
+    hasContent ||
+    queuedEdit !== null ||
+    props.activeThreadBusy ||
+    props.selectedThread.source.pendingRuntimeRequest !== null
+      ? []
+      : replySuggestions(props.selectedThread.source.latestVisibleMessage);
   const onResumeQueue = props.onResumeQueue;
   const [resumingQueue, setResumingQueue] = useState(false);
   const showResumeAction =
@@ -749,6 +758,15 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
         style={{ maxWidth: props.contentMaxWidth }}
       >
         {props.draftControls}
+        {!isSubmissionLocked && replyChoices.length > 0 ? (
+          <ComposerReplySuggestions
+            suggestions={replyChoices}
+            onPick={(text) => {
+              props.onChangeDraftMessage(text);
+              inputRef.current?.focus();
+            }}
+          />
+        ) : null}
         {!isSubmissionLocked &&
         composerMenu.trigger &&
         (composerMenu.items.length > 0 || composerMenu.trigger.kind === "pull-request") ? (

@@ -3,6 +3,7 @@ import {
   isPullRequestWatchTask,
   turnItemUpdateCanEndBackgroundWork,
 } from "@t3tools/shared/orchestrationV2PendingBackgroundWork";
+import { detectAsk } from "@t3tools/shared/askDetection";
 import { resolveProjectScripts, settleProjectScript } from "@t3tools/shared/projectScripts";
 import { resolveProjectSettings } from "@t3tools/shared/projectSettings";
 import { visibleThreadPullRequests } from "@t3tools/shared/threadPullRequests";
@@ -286,6 +287,10 @@ export function resolveAutoSettlementAt(input: {
     thread.linkedPullRequest != null ||
     thread.branchPullRequest != null;
   if (input.autoSettleKeepPullRequests === true && hasPullRequest) return null;
+  // Inactivity on a failed thread is a stalled run nobody saw, not finished work.
+  if (thread.status === "failed") return null;
+  // Without a pull request, an agent waiting on the user ("give me the go-ahead") is not done.
+  if (!hasPullRequest && detectAsk(thread.latestAssistantMessageTail ?? "") !== null) return null;
   if (input.autoSettleAfterDays === null) return null;
   const snoozedUntilMs = toMillis(thread.snoozedUntil);
   const timerWakeAtMs =

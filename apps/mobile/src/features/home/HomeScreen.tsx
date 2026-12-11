@@ -1,3 +1,5 @@
+import { OpenAsksCard } from "../asks/OpenAsksCard";
+import { useOpenAsks } from "../asks/useOpenAsks";
 import { useGT, useMessages } from "gt-react-native";
 
 import { useContentTopInset } from "../../components/ui/useBarInset";
@@ -398,6 +400,7 @@ export function HomeScreen(props: HomeScreenProps) {
     toggleWorkingShelf,
   } = useThreadListV2ShelfPreferences();
   const now = useThreadListNow(props.threads);
+  const openAsks = useOpenAsks(props.threads, now);
   const listEnvironments = useAtomValue(threadListEnvironmentsAtom);
   const {
     providersByEnvironmentId,
@@ -683,6 +686,13 @@ export function HomeScreen(props: HomeScreenProps) {
   const v2ListHeader = (
     <>
       {listHeader}
+      {hasSearchQuery ? null : (
+        <OpenAsksCard
+          {...openAsks}
+          onOpenThread={props.onSelectThread}
+          onDone={(thread) => void props.onSettleThread(thread)}
+        />
+      )}
       {Platform.OS === "ios" && workspace ? (
         <ThreadListFilters
           gutter={sidebarSurface ? 8 : 0}

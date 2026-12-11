@@ -662,6 +662,10 @@
     "./assistantInsights": {
       "types": "./src/assistantInsights.ts",
       "import": "./src/assistantInsights.ts"
+    },
+    "./askDetection": {
+      "types": "./src/asks/askDetection.ts",
+      "import": "./src/asks/askDetection.ts"
     }
   },
   "scripts": {

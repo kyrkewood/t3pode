@@ -1,5 +1,6 @@
 import { Link } from "@tanstack/react-router";
 import * as Schema from "effect/Schema";
+import { useId } from "react";
 import { T, useGT, useMessages } from "gt-react";
 
 import { useLocalStorage } from "../../hooks/useLocalStorage";
@@ -17,13 +18,19 @@ import { Button } from "../ui/button";
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "../ui/empty";
 import { ScrollArea } from "../ui/scroll-area";
 import { WorkspacePageContainer } from "../WorkspacePageContainer";
+import { IncidentCard } from "./IncidentCard";
 import {
   deriveOpenAsks,
   groupOpenAsks,
   OPEN_ASK_KIND_LABEL,
+  splitScheduledAsks,
   type OpenAsk,
   type OpenAskKind,
 } from "./openAsks.logic";
+import { ScheduledAskCard } from "./ScheduledAskCard";
+import { useIncidents } from "./useIncidents";
+import { useResumeIncident } from "./useResumeIncident";
+import { useScheduledAskActions } from "./useScheduledAskActions";
 
 const KIND_BADGE_VARIANT: Record<
   OpenAskKind,
@@ -59,6 +66,7 @@ function AskRow({
 }) {
   const { thread } = ask;
   const m = useMessages();
+  const titleId = useId();
   return (
     <li className="flex items-start gap-1">
       <Link
@@ -68,7 +76,9 @@ function AskRow({
       >
         <span className="flex items-center gap-2">
           <Badge variant={KIND_BADGE_VARIANT[ask.kind]}>{m(OPEN_ASK_KIND_LABEL[ask.kind])}</Badge>
-          <span className="min-w-0 flex-1 truncate text-sm font-medium">{thread.title}</span>
+          <span id={titleId} className="min-w-0 flex-1 truncate text-sm font-medium">
+            {thread.title}
+          </span>
           <span className="shrink-0 text-xs text-muted-foreground">
             {formatRelativeTimeLabel(ask.since, nowMs)}
           </span>
@@ -82,6 +92,7 @@ function AskRow({
           size="compact"
           variant="ghost"
           className="mt-1.5 shrink-0"
+          aria-describedby={titleId}
           onClick={() => onDismiss(ask.messageId!)}
         >
           <T>Not an ask</T>
@@ -107,6 +118,10 @@ export function OpenAsksPage() {
   const dismiss = (messageId: string) =>
     setDismissed((current) => [...current, messageId].slice(-DISMISSED_LIMIT));
 
+  const { incidents, dismiss: dismissIncident } = useIncidents();
+  const { resumingKeys, resume } = useResumeIncident();
+  const { sendingKeys, goWithRecommendations, markDone } = useScheduledAskActions();
+
   const asks = deriveOpenAsks({
     threads,
     delegatedUnderParent,
@@ -114,11 +129,13 @@ export function OpenAsksPage() {
     dismissedMessageIds,
     now,
   });
-  const groups = groupOpenAsks(asks, projectKeyOf);
+  const { scheduled, other } = splitScheduledAsks(asks);
+  const groups = groupOpenAsks(other, projectKeyOf);
   const projectTitles = new Map(
     projects.map((project) => [`${project.environmentId}:${project.id}`, project.title]),
   );
   const nowMs = Date.parse(now);
+  const scheduledHeadingId = useId();
 
   return (
     <AppRouteModal label={gt("Open asks")}>
@@ -133,7 +150,44 @@ export function OpenAsksPage() {
         </header>
         <ScrollArea className="min-h-0 flex-1">
           <WorkspacePageContainer width="wide">
-            {groups.length === 0 ? (
+            {incidents.length === 0 ? null : (
+              <div className="mb-6 flex flex-col gap-2">
+                {incidents.map((incident) => (
+                  <IncidentCard
+                    key={incident.key}
+                    incident={incident}
+                    nowMs={nowMs}
+                    resuming={resumingKeys.has(incident.key)}
+                    onResume={resume}
+                    onDismiss={dismissIncident}
+                  />
+                ))}
+              </div>
+            )}
+            {scheduled.length === 0 ? null : (
+              <section className="mb-6" aria-labelledby={scheduledHeadingId}>
+                <h2
+                  id={scheduledHeadingId}
+                  className="px-3 pb-1 text-xs font-medium text-muted-foreground"
+                >
+                  <T>From scheduled tasks</T>
+                </h2>
+                <ul className="flex flex-col gap-2">
+                  {scheduled.map((ask) => (
+                    <ScheduledAskCard
+                      key={ask.key}
+                      ask={ask}
+                      projectTitle={projectTitles.get(projectKeyOf(ask))}
+                      nowMs={nowMs}
+                      sending={sendingKeys.has(ask.key)}
+                      onGoWithRecommendations={goWithRecommendations}
+                      onDone={markDone}
+                    />
+                  ))}
+                </ul>
+              </section>
+            )}
+            {asks.length === 0 && incidents.length === 0 ? (
               <Empty>
                 <EmptyHeader>
                   <EmptyTitle>
@@ -147,7 +201,7 @@ export function OpenAsksPage() {
                   </EmptyDescription>
                 </EmptyHeader>
               </Empty>
-            ) : (
+            ) : groups.length === 0 ? null : (
               <div className="flex flex-col gap-6">
                 {groups.map((group) => (
                   <section key={group.groupKey} aria-label={projectTitles.get(group.groupKey)}>

@@ -1,18 +1,35 @@
+import { ASK_PHRASES } from "./askPhrases/index.ts";
+import type { AskPhrases } from "./askPhrases/types.ts";
+
 /**
- * Finds an ask in the final assistant message when the agent raised none through the app.
- * Two tiers: an explicit `Needs you:` line is trusted; a closing question or review hand-off is
- * only inferred and the UI says so. Wrong inferences cost trust, so the inferred tier stays narrow.
+ * Finds an ask in the final assistant message. A `Needs you:` line is trusted; a closing question
+ * or hand-off is only inferred, and stays narrow because wrong guesses cost trust. Markers stay
+ * English in every language so agents have one string to write.
  */
 
 export type DetectedAsk =
   | { readonly kind: "marked"; readonly summary: string }
   | { readonly kind: "inferred"; readonly summary: string };
 
-const MARKER = /^\s*(?:[-*>]\s+)?(?:\*\*|__)?needs you(?:\*\*|__)?:(?:\*\*|__)?\s*(.*)$/i;
+const MARKER = /^\s*(?:[-*>]\s+)?(?:\*\*|__)?(needs you|reply)(?:\*\*|__)?:(?:\*\*|__)?\s*(.*)$/i;
 const FENCE = /^\s*(?:```|~~~)/;
-const INFERRED_PHRASE =
-  /\b(?:let me know|ready for (?:your |a )?review|want me to|should i|shall i|would you like|your call)\b/i;
+// ASCII `?`, fullwidth `？` (Japanese, Chinese) and Arabic `؟`.
+const QUESTION_END = /[?？؟]$/;
 const SUMMARY_MAX_CHARS = 160;
+
+const escapeRegExp = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+function phraseMatcher({ bounded, phrases }: AskPhrases): RegExp | null {
+  if (phrases.length === 0) return null;
+  const body = phrases.map(escapeRegExp).join("|");
+  // `\b` only knows ASCII letters, so bound on Unicode letters and digits instead.
+  return new RegExp(
+    bounded ? `(?<![\\p{L}\\p{N}])(?:${body})(?![\\p{L}\\p{N}])` : `(?:${body})`,
+    "iu",
+  );
+}
+
+const HANDOFF_MATCHERS = ASK_PHRASES.flatMap((language) => phraseMatcher(language) ?? []);
 
 interface Line {
   readonly text: string;
@@ -39,20 +56,33 @@ function proseLines(text: string): Line[] | null {
   return lines.slice(0, end);
 }
 
+export interface MarkerBlock {
+  readonly needsYou: readonly string[];
+  /** `Reply:` lines: what the agent expects the user to say back, offered as one-tap replies. */
+  readonly replies: readonly string[];
+}
+
+const EMPTY_BLOCK: MarkerBlock = { needsYou: [], replies: [] };
+
 /** Marker lines only count as one block at the very end, so a mid-message mention is ignored. */
-export function extractNeedsYouLines(text: string): string[] {
+export function extractMarkerBlock(text: string): MarkerBlock {
   const lines = proseLines(text);
-  if (lines === null) return [];
-  const asks: string[] = [];
+  if (lines === null) return EMPTY_BLOCK;
+  const needsYou: string[] = [];
+  const replies: string[] = [];
   for (let index = lines.length - 1; index >= 0; index -= 1) {
     const line = lines[index]!;
     const match = line.code ? null : MARKER.exec(line.text);
     if (match === null) break;
-    const ask = match[1]!.trim();
-    if (ask.length === 0) return [];
-    asks.unshift(ask);
+    const value = match[2]!.trim();
+    if (value.length === 0) return EMPTY_BLOCK;
+    (match[1]!.toLowerCase() === "reply" ? replies : needsYou).unshift(value);
   }
-  return asks;
+  return { needsYou, replies };
+}
+
+export function extractNeedsYouLines(text: string): string[] {
+  return [...extractMarkerBlock(text).needsYou];
 }
 
 function clip(text: string): string {
@@ -71,7 +101,9 @@ function inferAsk(text: string): string | null {
     .map((line) => line.text.trim())
     .join(" ");
   const plain = last.replace(/[*_`>\s]+$/g, "");
-  if (plain.endsWith("?") || INFERRED_PHRASE.test(closing)) return clip(plain);
+  if (QUESTION_END.test(plain) || HANDOFF_MATCHERS.some((matcher) => matcher.test(closing))) {
+    return clip(plain);
+  }
   return null;
 }
 

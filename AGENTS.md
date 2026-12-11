@@ -214,3 +214,12 @@ Architecture and its constraints: `docs/internals/overview.md`. Glossary: `docs/
 
 - Security is important, but should not be over-indexed on, especially for dev mode/maintainer-only features.
 - Before a security audit or triaging a vulnerability report, read [SECURITY.md](SECURITY.md) for the trust model and what is intended.
+
+## Fork: keep "In this fork" current
+
+This checkout is a fork of `pingdotgg/t3code`. The `## In this fork` section of `README.md` lists every user-visible difference from upstream.
+
+- Any change that adds, changes or removes fork-only behavior updates that list in the same commit. Write one short bullet per feature, in the README's voice, and link the user doc where there is one.
+- Upstream changes and internal-only refactors do not go in the list.
+- When syncing from upstream, remove entries upstream has taken over.
+- To check the list against reality, compare it with `git log --no-merges --oneline upstream/main..HEAD`.

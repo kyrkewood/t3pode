@@ -37,6 +37,18 @@ It works with Claude Code, Codex, Cursor, OpenCode, Grok Build, Antigravity, Kir
 - **Fast.** Performance is a feature here. We measure it, and we treat a dropped frame as a bug.
 - **Open.** MIT licensed. If you don't like something, fork it.
 
+## In this fork
+
+T3POde is a fork of [pingdotgg/t3code](https://github.com/pingdotgg/t3code). Same app, plus one answer: **which threads need me?**
+
+- **[Open asks](./docs/user/open-asks.md).** One page, from the command palette, listing every thread waiting on you: questions, approvals, plans, failures, unread results.
+- **Asks in the reply.** A `Needs you:` line is an exact ask. A closing question or "let me know" is flagged **Might need you**, in ten languages.
+- **[Suggested replies](./docs/user/open-asks.md#suggested-replies).** One-tap replies above the composer, on web and mobile: **Go with recommendations** after `Needs you:` lines, plus any `Reply:` lines the agent wrote.
+- **[Scheduled tasks](./docs/user/open-asks.md#asks-from-scheduled-tasks).** Each run's asks in one card, with **Go with recommendations** and **Done**.
+- **[Shared failures](./docs/user/open-asks.md#failures-that-hit-many-threads).** One outage, one item, one **Resume all**.
+- **Mobile.** The same list at the top of **Chats**.
+- **Nothing gets buried.** Failed threads, unanswered asks and pending usage-limit resumes are never auto-settled. A usage-limit failure whose reset has passed now resumes instead of staying failed.
+
 ## Install
 
 ### Desktop app
