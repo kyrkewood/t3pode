@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { detectAsk } from "../askDetection.logic";
+import { detectAsk } from "../askDetection.ts";
 
 describe("Brazilian Portuguese hand-offs", () => {
   it.each([

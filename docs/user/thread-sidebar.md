@@ -193,7 +193,10 @@ By default, environments settle inactive threads after seven days and settle
 threads whose pull request merged. A closed pull request can also settle an idle
 thread. An empty thread's inactivity counts from when it was created.
 Work in progress, pending questions or approvals, and background work the agent
-is waiting on prevent automatic settlement. An open pull request does not prevent inactivity
+is waiting on prevent automatic settlement. A thread whose last run failed is
+never settled for inactivity, so a failure you have not seen stays visible. Neither is a thread
+without a pull request whose last reply asks you something, such as "give me the go-ahead and
+I'll open a PR"; reply or settle it yourself. An open pull request does not prevent inactivity
 settlement unless you turn on **Keep threads with a PR** in **Settings → Threads**,
 but an old closed or merged pull request does not settle work you
 resumed after it closed. Only your own messages count as resuming. A turn that

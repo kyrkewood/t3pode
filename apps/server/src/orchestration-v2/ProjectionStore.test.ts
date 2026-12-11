@@ -27,6 +27,7 @@ import {
   RuntimeRequestId,
   RunAttemptId,
   RunId,
+  ScheduledTaskId,
   ThreadId,
   TurnItemId,
   type ThreadPullRequestLink,
@@ -2584,6 +2585,133 @@ const commandReadsSkipSettledLeafNodes = Effect.gen(function* () {
     [childThreadIds.delivered, childThreadIds["no-delivery"]],
   );
 });
+
+it.effect(
+  "shells carry the scheduled task behind the latest prompt and a finished reply's tail",
+  () =>
+    Effect.gen(function* () {
+      const store = yield* ProjectionStore.ProjectionStoreV2;
+      const createdAt = DateTime.makeUnsafe("2026-12-05T18:00:00.000Z");
+      const threadId = ThreadId.make("thread:scheduled-prompt");
+      const scheduledTaskId = ScheduledTaskId.make("scheduled-task:nightly-review");
+      yield* store.apply({
+        id: EventId.make("event:scheduled-prompt:created"),
+        type: "thread.created",
+        threadId,
+        occurredAt: createdAt,
+        payload: {
+          createdBy: "agent",
+          creationSource: "mcp",
+          id: threadId,
+          projectId: ProjectId.make("project:scheduled-prompt"),
+          title: "Nightly review",
+          providerInstanceId,
+          modelSelection,
+          runtimeMode: "full-access",
+          interactionMode: "default",
+          branch: null,
+          worktreePath: null,
+          activeProviderThreadId: null,
+          lineage: { parentThreadId: null, relationshipToParent: null, rootThreadId: threadId },
+          forkedFrom: null,
+          createdAt,
+          updatedAt: createdAt,
+          archivedAt: null,
+          settledOverride: null,
+          settledAt: null,
+          lastVisitedAt: null,
+          deletedAt: null,
+        },
+      });
+      const userMessage = (id: string, minutes: number, scheduled: boolean) =>
+        store.apply({
+          id: EventId.make(`event:scheduled-prompt:${id}`),
+          type: "message.updated",
+          threadId,
+          occurredAt: DateTime.add(createdAt, { minutes }),
+          payload: {
+            id: MessageId.make(`message:scheduled-prompt:${id}`),
+            threadId,
+            runId: null,
+            nodeId: null,
+            createdBy: scheduled ? "agent" : "user",
+            creationSource: scheduled ? "mcp" : "web",
+            ...(scheduled ? { scheduledTaskId } : {}),
+            role: "user",
+            text: id,
+            attachments: [],
+            streaming: false,
+            createdAt: DateTime.add(createdAt, { minutes }),
+            updatedAt: DateTime.add(createdAt, { minutes }),
+          },
+        });
+      const readAll = Effect.gen(function* () {
+        const listed = (yield* store.getShellSnapshot()).threads.find((row) => row.id === threadId);
+        return [
+          yield* store.getThreadShell(threadId),
+          listed,
+          ProjectionStore.threadShellFromProjection(yield* store.getThreadProjection(threadId)),
+        ].map((shell) => shell?.latestUserMessageScheduledTaskId);
+      });
+
+      const digest = (streaming: boolean) =>
+        store.apply({
+          id: EventId.make(`event:scheduled-prompt:digest:${streaming}`),
+          type: "message.updated",
+          threadId,
+          occurredAt: DateTime.add(createdAt, { minutes: 1 }),
+          payload: {
+            id: MessageId.make("message:scheduled-prompt:digest"),
+            threadId,
+            runId: null,
+            nodeId: null,
+            createdBy: "agent",
+            creationSource: "provider",
+            role: "assistant",
+            text: `${"Context. ".repeat(400)}\n\nNeeds you: merge #216?`,
+            attachments: [],
+            streaming,
+            createdAt: DateTime.add(createdAt, { minutes: 1 }),
+            updatedAt: DateTime.add(createdAt, { minutes: 1 }),
+          },
+        });
+      const readMessages = Effect.gen(function* () {
+        const listed = (yield* store.getShellSnapshot()).threads.find((row) => row.id === threadId);
+        return [
+          yield* store.getThreadShell(threadId),
+          listed,
+          ProjectionStore.threadShellFromProjection(yield* store.getThreadProjection(threadId)),
+        ]
+          .map((shell) => {
+            const message = shell?.latestVisibleMessage;
+            return message ? [message.role, message.text.length, message.text.slice(-22)] : null;
+          })
+          .concat(
+            (yield* store.getSettlementCandidates(threadId)).map(
+              ({ latestAssistantMessageTail }) =>
+                latestAssistantMessageTail == null
+                  ? null
+                  : [
+                      "assistant",
+                      latestAssistantMessageTail.length,
+                      latestAssistantMessageTail.slice(-22),
+                    ],
+            ),
+          );
+      });
+
+      yield* userMessage("sweep", 0, true);
+      assert.deepEqual(yield* readAll, [scheduledTaskId, scheduledTaskId, scheduledTaskId]);
+      yield* digest(true);
+      assert.deepEqual(yield* readMessages, [null, null, null, null]);
+      yield* digest(false);
+      const finished = ["assistant", 2000, "Needs you: merge #216?"];
+      assert.deepEqual(yield* readMessages, [finished, finished, finished, finished]);
+      yield* userMessage("reply", 5, false);
+      assert.deepEqual(yield* readAll, [null, null, null]);
+      assert.deepEqual(yield* readMessages, [null, null, null, null]);
+    }).pipe(Effect.provide(layerTest)),
+);
 
 const backgroundThreadUpdatesKeepTimestamp = Effect.gen(function* () {
   const store = yield* ProjectionStore.ProjectionStoreV2;

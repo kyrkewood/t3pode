@@ -1,4 +1,4 @@
-import type { AskPhrases } from "./types";
+import type { AskPhrases } from "./types.ts";
 
 // Question forms keep the opening `¿` so a rhetorical "quiere que" in a report does not match.
 export const es = {

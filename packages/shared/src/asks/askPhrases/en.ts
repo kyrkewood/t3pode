@@ -1,4 +1,4 @@
-import type { AskPhrases } from "./types";
+import type { AskPhrases } from "./types.ts";
 
 export const en = {
   bounded: true,
@@ -12,5 +12,8 @@ export const en = {
     "shall i",
     "would you like",
     "your call",
+    "me the go-ahead",
+    "your go-ahead",
+    "say the word",
   ],
 } as const satisfies AskPhrases;

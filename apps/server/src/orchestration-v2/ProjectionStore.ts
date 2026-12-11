@@ -86,6 +86,7 @@ import {
   NodeId,
   ProjectId,
   ProviderInstanceId,
+  ScheduledTaskId,
 } from "@t3tools/contracts";
 import { createOrchestrationV2TurnItemVisibility } from "@t3tools/shared/orchestrationV2Timeline";
 import {
@@ -253,6 +254,8 @@ export type ProjectionSettlementCandidate = Pick<
     readonly latestUserAuthoredMessageAt: DateTime.Utc | null;
     // Reset time when the latest run failed on a usage limit, else null.
     readonly latestRunLimitResetAt?: string | null;
+    // End of the latest message when it is a finished assistant message, else null.
+    readonly latestAssistantMessageTail?: string | null;
   };
 
 const ProjectionCheckpointContext = Schema.Struct({
@@ -1291,6 +1294,8 @@ type ShellThreadRow = {
   readonly pending_link_request_payload_json: string | null;
   readonly latest_user_message_at: string | null;
   readonly latest_user_authored_message_at: string | null;
+  readonly latest_user_message_scheduled_task_id: string | null;
+  readonly latest_message_json: string | null;
   readonly has_actionable_proposed_plan: number;
 };
 
@@ -1317,7 +1322,10 @@ type SettlementThreadRow = Pick<
   | "latest_run_completed_at"
   | "latest_user_message_at"
   | "latest_user_authored_message_at"
-> & { readonly latest_run_limit_reset_at: string | null };
+> & {
+  readonly latest_run_limit_reset_at: string | null;
+  readonly latest_assistant_message_tail: string | null;
+};
 
 type ShellRunItemCountRow = {
   readonly thread_id: string;
@@ -1989,11 +1997,19 @@ export function threadShellFromProjection(
     ),
     pendingRuntimeRequest,
     pendingGuestMessageCount: pendingGuestMessageCount(projection.thread.guestShare),
-    // Thread detail owns message bodies. Keeping them out of shell rows makes
-    // initial hydration and streaming updates independent of transcript size.
-    latestVisibleMessage: null,
+    latestVisibleMessage: shellLatestMessage(
+      projection.thread.settledOverride === "settled",
+      projection.messages
+        .filter((message) => idleCompactionOf(message) === undefined)
+        .toSorted(
+          (left, right) =>
+            DateTime.toEpochMillis(right.createdAt) - DateTime.toEpochMillis(left.createdAt) ||
+            right.id.localeCompare(left.id),
+        )[0] ?? null,
+    ),
     latestUserMessageAt: latestUserMessage?.updatedAt ?? null,
     latestUserAuthoredMessageAt,
+    latestUserMessageScheduledTaskId: latestUserMessage?.scheduledTaskId ?? null,
     hasActionableProposedPlan: projection.plans.some(
       (plan) => plan.kind === "proposed_plan" && plan.status === "active",
     ),
@@ -2126,6 +2142,8 @@ type ShellThreadState = {
   readonly pendingRuntimeRequest: OrchestrationV2PendingRuntimeRequestSummary | null;
   readonly latestUserMessageAt: DateTime.Utc | null;
   readonly latestUserAuthoredMessageAt: DateTime.Utc | null;
+  readonly latestUserMessageScheduledTaskId: ScheduledTaskId | null;
+  readonly latestVisibleMessage: OrchestrationV2ThreadShell["latestVisibleMessage"];
   readonly hasActionableProposedPlan: boolean;
   readonly pendingBackgroundTasks: OrchestrationV2ThreadShell["pendingBackgroundTasks"];
   readonly providerInstanceHistory: OrchestrationV2ThreadShell["providerInstanceHistory"];
@@ -2136,6 +2154,41 @@ type ShellThreadState = {
   readonly runsById: ReadonlyMap<RunId, ShellRun>;
   readonly itemCountByRunId: ReadonlyMap<RunId, number>;
 };
+
+// Shells carry only the end of a finished agent message, where Open asks reads a `Needs you:`
+// block. Settled threads and streaming text stay out so hydration and deltas stay small.
+const SHELL_MESSAGE_TAIL_CHARS = 2000;
+
+const ShellMessageRow = Schema.Struct({
+  id: MessageId,
+  role: Schema.String,
+  streaming: Schema.Boolean,
+  text: Schema.NullOr(Schema.String),
+  createdAt: Schema.DateTimeUtcFromString,
+  updatedAt: Schema.DateTimeUtcFromString,
+});
+const decodeShellMessageRow = Schema.decodeEffect(Schema.fromJsonString(ShellMessageRow));
+
+function shellLatestMessage(
+  settled: boolean,
+  message: {
+    readonly id: MessageId;
+    readonly role: string;
+    readonly streaming: boolean;
+    readonly text: string | null;
+    readonly updatedAt: DateTime.Utc;
+  } | null,
+): OrchestrationV2ThreadShell["latestVisibleMessage"] {
+  if (settled || message === null || message.role !== "assistant" || message.streaming) {
+    return null;
+  }
+  return {
+    id: message.id,
+    role: "assistant",
+    text: (message.text ?? "").slice(-SHELL_MESSAGE_TAIL_CHARS),
+    updatedAt: message.updatedAt,
+  };
+}
 
 function shellStatusFromStoredRunStatus(status: string | null): OrchestrationV2ShellThreadStatus {
   switch (status) {
@@ -2297,9 +2350,10 @@ function shellFromState(input: {
     usageLimitResetAt: input.state.usageLimitResetAt,
     pendingRuntimeRequest: input.state.pendingRuntimeRequest,
     pendingGuestMessageCount: pendingGuestMessageCount(input.state.thread.guestShare),
-    latestVisibleMessage: null,
+    latestVisibleMessage: input.state.latestVisibleMessage,
     latestUserMessageAt: input.state.latestUserMessageAt,
     latestUserAuthoredMessageAt: input.state.latestUserAuthoredMessageAt,
+    latestUserMessageScheduledTaskId: input.state.latestUserMessageScheduledTaskId,
     hasActionableProposedPlan: input.state.hasActionableProposedPlan,
     pendingBackgroundTasks: input.state.pendingBackgroundTasks,
     providerInstanceHistory: input.state.providerInstanceHistory,
@@ -8547,6 +8601,30 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, SqlClient.SqlClient> =
                 ORDER BY message.updated_at DESC, message.message_id DESC
                 LIMIT 1
               ) AS latest_user_authored_message_at,
+              (
+                SELECT json_extract(message.payload_json, '$.scheduledTaskId')
+                FROM orchestration_v2_projection_messages message
+                WHERE message.thread_id = t.thread_id
+                  AND message.role = 'user'
+                  AND NOT ${isIdleCompactionMessage("message")}
+                ORDER BY message.updated_at DESC, message.message_id DESC
+                LIMIT 1
+              ) AS latest_user_message_scheduled_task_id,
+              (
+                SELECT json_object(
+                  'id', message.message_id,
+                  'role', message.role,
+                  'streaming', json(CASE WHEN message.streaming = 1 THEN 'true' ELSE 'false' END),
+                  'text', substr(json_extract(message.payload_json, '$.text'), -${SHELL_MESSAGE_TAIL_CHARS}),
+                  'createdAt', message.created_at,
+                  'updatedAt', message.updated_at
+                )
+                FROM orchestration_v2_projection_messages message
+                WHERE message.thread_id = t.thread_id
+                  AND NOT ${isIdleCompactionMessage("message")}
+                ORDER BY message.created_at DESC, message.message_id DESC
+                LIMIT 1
+              ) AS latest_message_json,
               EXISTS (
                 SELECT 1
                 FROM orchestration_v2_projection_plans plan
@@ -8860,7 +8938,17 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, SqlClient.SqlClient> =
                   AND NOT ${isIdleCompactionMessage("message")}
                 ORDER BY message.updated_at DESC, message.message_id DESC
                 LIMIT 1
-              ) AS latest_user_authored_message_at
+              ) AS latest_user_authored_message_at,
+              (
+                SELECT CASE WHEN message.role = 'assistant' AND message.streaming = 0
+                  THEN substr(json_extract(message.payload_json, '$.text'), -${SHELL_MESSAGE_TAIL_CHARS})
+                END
+                FROM orchestration_v2_projection_messages message
+                WHERE message.thread_id = t.thread_id
+                  AND NOT ${isIdleCompactionMessage("message")}
+                ORDER BY message.created_at DESC, message.message_id DESC
+                LIMIT 1
+              ) AS latest_assistant_message_tail
             FROM orchestration_v2_projection_threads t
             LEFT JOIN orchestration_v2_projection_runs r ON r.run_id = (
               SELECT latest.run_id FROM orchestration_v2_projection_runs latest
@@ -8950,6 +9038,7 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, SqlClient.SqlClient> =
                       ? null
                       : DateTime.makeUnsafe(row.latest_user_message_at),
                   latestRunLimitResetAt: row.latest_run_limit_reset_at ?? null,
+                  latestAssistantMessageTail: row.latest_assistant_message_tail,
                   latestUserAuthoredMessageAt:
                     row.latest_user_authored_message_at === null
                       ? null
@@ -9220,6 +9309,16 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, SqlClient.SqlClient> =
               ? null
               : DateTime.makeUnsafe(row.latest_user_message_at),
           latestUserAuthoredMessageAt,
+          latestUserMessageScheduledTaskId:
+            row.latest_user_message_scheduled_task_id === null
+              ? null
+              : ScheduledTaskId.make(row.latest_user_message_scheduled_task_id),
+          latestVisibleMessage: shellLatestMessage(
+            thread.settledOverride === "settled",
+            row.latest_message_json === null
+              ? null
+              : yield* decodeShellMessageRow(row.latest_message_json),
+          ),
           hasActionableProposedPlan: row.has_actionable_proposed_plan === 1,
           pendingBackgroundTasks,
           providerInstanceHistory: providerInstanceHistoryForShell({
