@@ -21,6 +21,7 @@ import {
   type ScheduledTaskId,
   type GitCommandError,
   type GitManagerServiceError,
+  isAutoModelSelection,
   TaskFolderError,
   TextGenerationError,
   ThreadId,
@@ -56,6 +57,7 @@ import * as ProjectSetupScriptRunner from "../project/ProjectSetupScriptRunner.t
 import * as ManagedProjectFolders from "../project/ManagedProjectFolders.ts";
 import * as ProviderRegistry from "../provider/ProviderRegistry.ts";
 import * as ServerSettings from "../serverSettings.ts";
+import * as AutoModelRouting from "../textGeneration/AutoModelRouting.ts";
 import * as TextGeneration from "../textGeneration/TextGeneration.ts";
 import * as CommandReceiptStore from "./CommandReceiptStore.ts";
 import * as EventSink from "./EventSink.ts";
@@ -1331,6 +1333,42 @@ const make = Effect.gen(function* () {
     );
   });
 
+  /** A retried launch keeps the model its accepted attempt picked; only a first attempt routes. */
+  const routeLaunchModel = Effect.fn("ThreadLaunchService.routeLaunchModel")(function* (
+    input: ThreadLaunchInput,
+    cwd: string,
+    launchReceipt: Option.Option<{ readonly threadId?: ThreadId | undefined }>,
+  ) {
+    const acceptedThreadId = Option.isSome(launchReceipt)
+      ? launchReceipt.value.threadId
+      : undefined;
+    if (acceptedThreadId !== undefined) {
+      const accepted = yield* threads
+        .getThreadShell(acceptedThreadId)
+        .pipe(Effect.mapError(mapError(input, "create-thread", acceptedThreadId)));
+      if (accepted !== null)
+        return { modelSelection: accepted.modelSelection, modelRoute: undefined };
+    }
+    const settings = resolveProjectSettings(
+      yield* serverSettings.getSettings.pipe(Effect.mapError(mapError(input, "generate-metadata"))),
+      input.projectId,
+    ).settings;
+    return yield* AutoModelRouting.routeAutoModel({
+      selection: input.modelSelection,
+      providers: yield* providerRegistry.getProviders,
+      message: input.initialMessage,
+      now: DateTime.toEpochMillis(yield* DateTime.now),
+      classify: (message) =>
+        textGeneration.generateModelRoute({
+          cwd,
+          message: message.text,
+          attachments: message.attachments,
+          modelSelection: settings.textGenerationModelSelection,
+          projectId: input.projectId,
+        }),
+    }).pipe(Effect.mapError(mapError(input, "generate-metadata")));
+  });
+
   const launch: ThreadLaunchService["Service"]["launch"] = Effect.fn("ThreadLaunchService.launch")(
     function* (request) {
       // Scratch has no Git repository. Normalize before folder allocation so
@@ -1366,6 +1404,10 @@ const make = Effect.gen(function* () {
         commandId: input.commandId,
         instanceId: input.modelSelection.instanceId,
       });
+      const autoRoute = isAutoModelSelection(input.modelSelection)
+        ? yield* routeLaunchModel(input, project.workspaceRoot, launchReceipt)
+        : undefined;
+      const modelSelection = autoRoute?.modelSelection ?? input.modelSelection;
       return yield* Effect.gen(function* () {
         // Recover ids from accepted launch receipts before allocating; retries have no client id and new ids collide with receipts.
         const reusableLaunchReceipt =
@@ -1461,7 +1503,10 @@ const make = Effect.gen(function* () {
                 projectId: input.projectId,
                 title: input.title,
                 ...(input.titleRenamed === true ? { titleRenamed: true } : {}),
-                modelSelection: input.modelSelection,
+                modelSelection,
+                ...(autoRoute?.modelRoute === undefined
+                  ? {}
+                  : { modelRoute: autoRoute.modelRoute }),
                 runtimeMode: input.runtimeMode,
                 interactionMode: input.interactionMode,
                 branch: initialBranch,
@@ -1514,7 +1559,7 @@ const make = Effect.gen(function* () {
                 type: "message.dispatch",
                 commandId: messageCommandId,
                 threadId,
-                modelSelection: input.modelSelection,
+                modelSelection,
                 dispatchMode: { type: "defer_start", workspaceStrategy },
                 createdBy: input.createdBy,
                 creationSource: input.creationSource,

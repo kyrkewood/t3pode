@@ -37,6 +37,7 @@ import {
   resolveNewTaskModelSelection,
   resolveSelectableModelSelection,
   serverConfigForCwd,
+  withAutoModelOptions,
 } from "../../lib/modelOptions";
 import { scopedProjectKey } from "../../lib/scopedEntities";
 import { useAtomValue } from "@effect/atom-react";
@@ -472,11 +473,15 @@ export function NewTaskFlowProvider(
     storedStickyModelSelection,
     selectedProject?.id ?? null,
   );
-  const modelOptions = buildModelOptions(
+  const modelOptions = withAutoModelOptions(
     selectedEnvironmentServerConfig,
-    draftModelSelection ?? projectDefaultModelSelection ?? stickyModelSelection,
-    undefined,
-    selectedProject?.id ?? null,
+    buildModelOptions(
+      selectedEnvironmentServerConfig,
+      draftModelSelection ?? projectDefaultModelSelection ?? stickyModelSelection,
+      undefined,
+      selectedProject?.id ?? null,
+    ),
+    m(msg("Auto", { $context: "T3 picks the model" })),
   );
 
   const selectedDefaultModel = resolveNewTaskModelSelection({

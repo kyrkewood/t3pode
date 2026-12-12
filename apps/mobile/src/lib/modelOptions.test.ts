@@ -18,6 +18,7 @@ import {
   resolveDefaultableModelSelection,
   resolveNewTaskModelSelection,
   resolveSelectableModelSelection,
+  withAutoModelOptions,
   withStoredThreadModelOptions,
   type ModelOption,
 } from "./modelOptions";
@@ -230,6 +231,42 @@ describe("mobile model options", () => {
         (option) => option.providerKey === "codex",
       ),
     );
+  });
+
+  it("leads each provider that has distinct tiers with one Auto option", () => {
+    const provider = (instanceId: string, slugs: ReadonlyArray<string>) => ({
+      instanceId,
+      driver: instanceId,
+      enabled: true,
+      installed: true,
+      auth: { status: "authenticated" },
+      models: slugs.map((slug, index) => ({
+        slug,
+        name: slug,
+        isDefault: index === 0,
+        capabilities: null,
+      })),
+    });
+    const config = {
+      providers: [
+        provider("claudeAgent", ["claude-opus-5-5", "claude-haiku-5-5"]),
+        provider("cursor", ["default"]),
+      ],
+    } as unknown as ServerConfig;
+    const storedAuto = { instanceId: ProviderInstanceId.make("claudeAgent"), model: "t3-auto" };
+
+    const options = withAutoModelOptions(
+      config,
+      buildModelOptions(config, storedAuto, undefined, null),
+      "Auto",
+    );
+
+    expect(options.map((option) => [option.label, option.selection.model])).toEqual([
+      ["Auto", "t3-auto"],
+      ["claude-opus-5-5", "claude-opus-5-5"],
+      ["claude-haiku-5-5", "claude-haiku-5-5"],
+      ["default", "default"],
+    ]);
   });
 
   it("keeps accounts in the continuation group and excludes other providers", () => {

@@ -1,6 +1,7 @@
 import type {
   BranchNamingOptions,
   ChatAttachment,
+  ModelRouteTier,
   ModelSelection,
   ProjectId,
   PullRequestReviewGuide,
@@ -114,6 +115,19 @@ export interface TranscriptionPostProcessingResult {
   transcription: string;
 }
 
+export interface ModelRouteGenerationInput {
+  cwd: string;
+  message: string;
+  attachments?: ReadonlyArray<ChatAttachment> | undefined;
+  modelSelection: ModelSelection;
+  projectId?: ProjectId | null | undefined;
+}
+
+export interface ModelRouteGenerationResult {
+  tier: ModelRouteTier;
+  reason: string;
+}
+
 export interface ProviderTextGeneration {
   readonly generateTranscriptionPostProcessing: (
     input: TranscriptionPostProcessingInput,
@@ -138,4 +152,8 @@ export interface ProviderTextGeneration {
   readonly generateReviewGuide: (
     input: ReviewGuideGenerationInput,
   ) => Effect.Effect<ReviewGuideGenerationResult, TextGenerationError>;
+
+  readonly generateModelRoute: (
+    input: ModelRouteGenerationInput,
+  ) => Effect.Effect<ModelRouteGenerationResult, TextGenerationError>;
 }

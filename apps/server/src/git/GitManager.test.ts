@@ -328,6 +328,7 @@ function createTextGeneration(
     generateReviewGuide: () => Effect.succeed({ stops: [] }),
     generateTranscriptionPostProcessing: () =>
       Effect.succeed({ transcription: "processed transcript" }),
+    generateModelRoute: () => Effect.succeed({ tier: "standard", reason: "Ordinary work" }),
     ...overrides,
   };
 
@@ -379,6 +380,7 @@ function createTextGeneration(
     generateReviewGuide: (input) => implementation.generateReviewGuide(input),
     generateTranscriptionPostProcessing: (input) =>
       implementation.generateTranscriptionPostProcessing(input),
+    generateModelRoute: (input) => implementation.generateModelRoute(input),
   };
 }
 

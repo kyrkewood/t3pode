@@ -520,3 +520,32 @@ export function buildThreadTitlePrompt(input: ThreadTitlePromptInput) {
 
   return { prompt, outputSchema };
 }
+
+export interface ModelRoutePromptInput {
+  message: string;
+  attachments?: ReadonlyArray<ChatAttachment> | undefined;
+}
+
+export function buildModelRoutePrompt(input: ModelRoutePromptInput) {
+  const attachmentCount = input.attachments?.length ?? 0;
+  const prompt = `Decide how capable a model a coding agent needs for the first message of a new T3 Code thread. The agent works in the user's repository with tools. A higher tier uses more of the user's plan and runs slower; a lower tier can fail work it is not up to.
+Return JSON with keys tier and reason. Do not use tools and do not start the work.
+
+Tiers:
+- quick: small work with an obvious path. Typos, renames, copy or config tweaks, a one-line fix the user already located, running or explaining one command, a short factual question about the code.
+- standard: ordinary engineering. Implementing a described feature, fixing a bug with a known symptom, writing tests, a focused refactor, reviewing a change, a question that needs reading several files.
+- deep: work where the path is unclear or a wrong turn is costly. Design or architecture across components, debugging without a known cause (intermittent, race, performance, "sometimes"), security, migrating persisted data, large refactors, comparing approaches, planning multi-step work.
+
+Rules:
+- Judge the work the message asks for, not its length or tone. A short message can ask for deep work; a long paste can be a quick fix.
+- When torn between two tiers, pick the higher one.
+- reason: at most eight words naming what decided the tier, in the message's language, such as "Typo fix in one file" or "Intermittent failure with no known cause".${attachmentCount > 0 ? `\n- The message has ${attachmentCount} attachment${attachmentCount === 1 ? "" : "s"} you cannot see. Count a screenshot of a UI problem as at least standard.` : ""}
+
+User message:
+${limitSection(input.message, 8_000)}`;
+  const outputSchema = Schema.Struct({
+    tier: Schema.Literals(["quick", "standard", "deep"]),
+    reason: Schema.String,
+  });
+  return { prompt, outputSchema };
+}

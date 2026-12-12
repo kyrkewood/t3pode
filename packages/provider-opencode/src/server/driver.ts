@@ -231,6 +231,11 @@ function selectOpenCodeRuntimeTextGeneration(
         v1: v1.generateTranscriptionPostProcessing(input),
         v2: v2.generateTranscriptionPostProcessing(input),
       }),
+    generateModelRoute: (input) =>
+      byOpenCodeRuntime(resolve, {
+        v1: v1.generateModelRoute(input),
+        v2: v2.generateModelRoute(input),
+      }),
   };
 }
 

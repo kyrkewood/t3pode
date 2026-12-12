@@ -9,6 +9,7 @@ import type { ProviderTextGeneration } from "./textGeneration.ts";
 import {
   buildBranchNamePrompt,
   buildCommitMessagePrompt,
+  buildModelRoutePrompt,
   buildPrContentPrompt,
   buildReviewGuidePrompt,
   buildThreadTitlePrompt,
@@ -194,6 +195,18 @@ export function fromRunner(name: string, run: Runner): ProviderTextGeneration {
     });
   });
 
+  const generateModelRoute: ProviderTextGeneration["generateModelRoute"] = Effect.fn(
+    `${name}.generateModelRoute`,
+  )(function* (input) {
+    const generated = yield* run({
+      operation: "generateModelRoute",
+      cwd: input.cwd,
+      modelSelection: input.modelSelection,
+      ...buildModelRoutePrompt({ message: input.message, attachments: input.attachments }),
+    });
+    return { tier: generated.tier, reason: generated.reason.trim() };
+  });
+
   return {
     generateCommitMessage,
     generatePrContent,
@@ -201,5 +214,6 @@ export function fromRunner(name: string, run: Runner): ProviderTextGeneration {
     generateThreadTitle,
     generateReviewGuide,
     generateTranscriptionPostProcessing,
+    generateModelRoute,
   } satisfies ProviderTextGeneration;
 }
