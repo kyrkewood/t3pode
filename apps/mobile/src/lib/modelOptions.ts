@@ -14,6 +14,8 @@ import type {
   ServerConfig as T3ServerConfig,
 } from "@t3tools/contracts";
 import {
+  AUTO_MODEL_SLUG,
+  isAutoModelSelection,
   isManagedDriverAllowed,
   isProviderDriverKind,
   resolveProjectProviderInstanceEnabled,
@@ -22,6 +24,7 @@ import {
   buildExplicitProviderOptionSelectionsFromDescriptors,
   getProviderOptionDescriptors,
 } from "@t3tools/shared/model";
+import { resolveModelRouteTiers } from "@t3tools/shared/modelRouting";
 import { resolveModelShortName } from "@t3tools/client-runtime/provider-clients";
 import { resolveProvidersForCwd } from "@t3tools/client-runtime/providerSkills";
 
@@ -510,6 +513,43 @@ export function buildModelOptions(
   }
 
   return [...options.values()];
+}
+
+/** Leads each provider whose catalog can tell its tiers apart with Auto. Only a launch resolves it. */
+export function withAutoModelOptions(
+  config: T3ServerConfig | null | undefined,
+  options: ReadonlyArray<ModelOption>,
+  label: string,
+): ReadonlyArray<ModelOption> {
+  const result: ModelOption[] = [];
+  const seen = new Set<string>();
+  for (const option of options) {
+    if (isAutoModelSelection(option.selection)) continue;
+    if (!seen.has(option.providerKey)) {
+      seen.add(option.providerKey);
+      const provider = config?.providers.find(
+        (candidate) => candidate.instanceId === option.providerKey,
+      );
+      if (provider && resolveModelRouteTiers(provider) !== null) {
+        const key = `${provider.instanceId}:${AUTO_MODEL_SLUG}`;
+        result.push({
+          ...option,
+          key,
+          label,
+          shortName: label,
+          subtitle: "",
+          isDefault: false,
+          isLegacy: false,
+          isHidden: false,
+          canHide: false,
+          capabilities: null,
+          selection: { instanceId: provider.instanceId, model: AUTO_MODEL_SLUG },
+        });
+      }
+    }
+    result.push(option);
+  }
+  return result;
 }
 
 export function groupByProvider(options: ReadonlyArray<ModelOption>): ReadonlyArray<ProviderGroup> {

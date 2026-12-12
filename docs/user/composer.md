@@ -153,8 +153,8 @@ on one of that provider's models:
 - **Deep**: the default model one reasoning level up.
 
 Auto stays within the provider you chose. If the chosen model is at its usage limit, Auto uses the
-nearest tier that still has usage left. Hover the model picker to see which tier Auto chose and
-why. Auto picks once, when the thread starts; choose a model in the picker to change it later.
+nearest tier that still has usage left. To see which tier Auto chose and why, hover the model
+picker, or on mobile open the thread's model settings. Auto picks once, when the thread starts; choose a model in the picker to change it later.
 Choosing it adds a short wait before the first turn starts. Auto is not offered for providers whose
 models it cannot tell apart.
 
