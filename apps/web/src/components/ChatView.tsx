@@ -2697,6 +2697,8 @@ export default function ChatView(props: ChatViewProps) {
   const limitRecoveryBanner = useUsageLimitRecoveryBannerItem(
     limitRecoveryRun !== null && activeThreadShell !== null
       ? {
+          environmentId,
+          providerInstanceId: activeThreadShell.providerInstanceId,
           runId: limitRecoveryRun.runId,
           errorCode: serverRuntime?.lastErrorCode ?? null,
           resetAt: serverRuntime?.usageLimitResetAt ?? null,

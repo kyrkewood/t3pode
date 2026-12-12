@@ -1,4 +1,4 @@
-import { RunId } from "@t3tools/contracts";
+import { EnvironmentId, ProviderInstanceId, RunId } from "@t3tools/contracts";
 import type { TimestampFormat } from "@t3tools/contracts/settings";
 import { describe, expect, it, vi } from "vite-plus/test";
 
@@ -8,6 +8,8 @@ const stoppedAt = new Date(2026, 9, 20, 12, 0);
 
 function bannerItem(resetAt: Date, timestampFormat: TimestampFormat = "24-hour") {
   return usageLimitRecoveryBannerItem({
+    environmentId: EnvironmentId.make("env-1"),
+    providerInstanceId: ProviderInstanceId.make("claude"),
     runId: RunId.make("run-1"),
     errorCode: null,
     resetAt: resetAt.toISOString(),
@@ -55,6 +57,8 @@ describe("usageLimitRecoveryBannerItem", () => {
     const runId = RunId.make("run-1");
     const makeScheduled = () =>
       usageLimitRecoveryBannerItem({
+        environmentId: EnvironmentId.make("env-1"),
+        providerInstanceId: ProviderInstanceId.make("claude"),
         runId,
         errorCode: null,
         resetAt: resetAt.toISOString(),

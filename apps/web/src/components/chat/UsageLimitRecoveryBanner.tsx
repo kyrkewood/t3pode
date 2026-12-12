@@ -2,13 +2,18 @@ import { T, msg, useGT } from "gt-react";
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import { m, type MessageResolver } from "~/i18n/messages";
 import {
+  type EnvironmentId,
   type OrchestrationV2LimitRecovery,
   type OrchestrationV2LimitRecoveryUpdate,
+  type ProviderInstanceId,
   type RunId,
 } from "@t3tools/contracts";
 import { type TimestampFormat } from "@t3tools/contracts/settings";
 import { deadlineStore } from "@t3tools/client-runtime/clock";
-import { limitRecoveryOwnsSnooze } from "@t3tools/client-runtime/state/thread-execution";
+import {
+  limitRecoveryOwnsSnooze,
+  limitStoppedThreads,
+} from "@t3tools/client-runtime/state/thread-execution";
 import {
   CHATGPT_USAGE_LIMIT_CODE,
   CHATGPT_WORKSPACE_USAGE_LIMIT_CODE,
@@ -16,6 +21,10 @@ import {
 import { GaugeIcon } from "lucide-react";
 import { useState } from "react";
 import { useDeadlinePassed } from "../../hooks/useDeadline";
+import { newMessageId } from "~/lib/utils";
+import { useThreadShells } from "../../state/entities";
+import { threadEnvironment } from "../../state/threads";
+import { useOrchestrationCommand } from "../../state/use-orchestration-command";
 import { OpenAI } from "../Icons";
 import { ChatGptUsageButton } from "../settings/ChatGptUsageButton";
 import { Button, InlineButton } from "../ui/button";
@@ -25,6 +34,8 @@ import type { ComposerBannerStackItem } from "./ComposerBannerStack";
 import { copyAdminRequest } from "./ThreadErrorBanner";
 
 type RecoveryProps = {
+  environmentId: EnvironmentId;
+  providerInstanceId: ProviderInstanceId;
   runId: RunId;
   errorCode: string | null;
   resetAt: string | null;
@@ -95,9 +106,15 @@ export function usageLimitRecoveryBannerItem(
   const displayPassed = props.displayPassed ?? (displayAtMs !== null && displayAtMs <= Date.now());
   const workspaceLimit = errorCode === CHATGPT_WORKSPACE_USAGE_LIMIT_CODE;
   const chatGptLimit = workspaceLimit || errorCode === CHATGPT_USAGE_LIMIT_CODE;
-  const recoveryActions = canSchedule ? (
-    <RecoveryActions key={`${runId}:${resetAt}`} {...props} />
-  ) : null;
+  const recoveryActions = (
+    <>
+      {canSchedule ? <RecoveryActions key={`${runId}:${resetAt}`} {...props} /> : null}
+      <ResumeAllLimitedThreads
+        environmentId={props.environmentId}
+        providerInstanceId={props.providerInstanceId}
+      />
+    </>
+  );
   const resumesUpcoming = resumes && !displayPassed;
   const shownAt = resumesUpcoming ? displayAt : resetAt;
   const formattedTime = shownAt
@@ -211,5 +228,55 @@ function RecoveryActions({ runId, resetAt, recovery, snoozedUntil, onChange }: R
         {pending ? gt("Saving...") : snoozed ? gt("Wake now") : gt("Snooze until reset")}
       </InlineButton>
     </span>
+  );
+}
+
+/** After a reset credit or an early reset, continues every thread the limit stopped at once. */
+function ResumeAllLimitedThreads({
+  environmentId,
+  providerInstanceId,
+}: Pick<RecoveryProps, "environmentId" | "providerInstanceId">) {
+  const gt = useGT();
+  const shells = useThreadShells();
+  const startThreadTurn = useOrchestrationCommand(threadEnvironment.startTurn, {
+    reportFailure: false,
+  });
+  const [pending, setPending] = useState(false);
+  const stopped = limitStoppedThreads(shells, { environmentId, providerInstanceId });
+  // The thread's own banner already offers a single resume.
+  if (stopped.length < 2) return null;
+
+  async function resumeAll() {
+    setPending(true);
+    const results = await Promise.all(
+      stopped.map((thread) =>
+        startThreadTurn({
+          environmentId,
+          input: {
+            threadId: thread.id,
+            manualContinuationOfRunId: thread.latestRun.runId,
+            message: { messageId: newMessageId(), role: "user", text: "", attachments: [] },
+            runtimeMode: thread.runtimeMode,
+            interactionMode: thread.interactionMode,
+            dispatchMode: "start",
+          },
+        }),
+      ),
+    );
+    setPending(false);
+    const failed = results.filter((result) => result._tag === "Failure").length;
+    if (failed > 0) {
+      toastManager.add({
+        type: "error",
+        title: m(msg("Could not resume {count} threads", { count: failed })),
+        description: m(msg("Open them to see why and resume them one at a time.")),
+      });
+    }
+  }
+
+  return (
+    <InlineButton touchTarget="padded" disabled={pending} onClick={() => void resumeAll()}>
+      {pending ? gt("Resuming…") : gt("Resume all {count} now", { count: stopped.length })}
+    </InlineButton>
   );
 }
