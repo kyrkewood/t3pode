@@ -11,6 +11,7 @@ import {
   RunId,
   RuntimeRequestId,
   ThreadId,
+  EnvironmentId,
   type OrchestrationV2ExecutionNode,
   type OrchestrationV2RunStatus,
   type OrchestrationV2RuntimeRequest,
@@ -20,6 +21,7 @@ import { createModelCapabilities, createModelSelection } from "@t3tools/shared/m
 import { usageLimitBlockedRun } from "@t3tools/shared/orchestrationV2ThreadError";
 import { describe, expect, it } from "vite-plus/test";
 
+import type { EnvironmentThreadShell } from "./models.ts";
 import { v2Projection } from "./orchestrationV2TestFixtures.ts";
 import {
   canResumeThread,
@@ -34,6 +36,7 @@ import {
   formatModelSelectionEffort,
   formatSubagentEffort,
   isBackgroundWorkStopPending,
+  limitStoppedThreads,
   presentPendingBackgroundWork,
   presentProviderGoal,
   presentRunStop,
@@ -897,5 +900,59 @@ describe("presentPendingBackgroundWork", () => {
       },
     ]);
     expect(presentation?.items[0]?.label).toBe("mv a.ts b.ts\ncat > b.ts <<'EOF'\nexport {};\nEOF");
+  });
+});
+
+describe("limitStoppedThreads", () => {
+  const environmentId = EnvironmentId.make("env-1");
+  const claude = ProviderInstanceId.make("claude");
+  const limited = (
+    id: string,
+    updatedAt: string,
+    overrides: Partial<EnvironmentThreadShell> = {},
+  ): EnvironmentThreadShell =>
+    ({
+      environmentId,
+      id: ThreadId.make(id),
+      providerInstanceId: claude,
+      latestRun: { runId: RunId.make(`run-${id}`), status: "failed" },
+      runtime: { lastErrorClass: "usage_limit" },
+      archivedAt: null,
+      deletedAt: null,
+      settledOverride: null,
+      hasPendingApprovals: false,
+      hasPendingUserInput: false,
+      updatedAt,
+      ...overrides,
+    }) as EnvironmentThreadShell;
+
+  it("picks resumable limit stops on the environment's provider instance, oldest first", () => {
+    const shells = [
+      limited("newer", "2026-12-01T02:00:00.000Z"),
+      limited("older", "2026-12-01T01:00:00.000Z"),
+      limited("codex", "2026-12-01T00:00:00.000Z", {
+        providerInstanceId: ProviderInstanceId.make("codex"),
+      }),
+      limited("elsewhere", "2026-12-01T00:00:00.000Z", {
+        environmentId: EnvironmentId.make("env-2"),
+      }),
+      limited("other-failure", "2026-12-01T00:00:00.000Z", {
+        runtime: { lastErrorClass: "provider_error" } as EnvironmentThreadShell["runtime"],
+      }),
+      limited("retried", "2026-12-01T00:00:00.000Z", {
+        latestRun: {
+          runId: RunId.make("run-retried"),
+          status: "running",
+        } as EnvironmentThreadShell["latestRun"],
+      }),
+      limited("archived", "2026-12-01T00:00:00.000Z", { archivedAt: "2026-12-01T03:00:00.000Z" }),
+      limited("settled", "2026-12-01T00:00:00.000Z", { settledOverride: "settled" }),
+      limited("asking", "2026-12-01T00:00:00.000Z", { hasPendingUserInput: true }),
+    ];
+    expect(
+      limitStoppedThreads(shells, { environmentId, providerInstanceId: claude }).map(
+        (shell) => shell.id,
+      ),
+    ).toEqual(["older", "newer"]);
   });
 });

@@ -44,6 +44,7 @@ import * as DateTime from "effect/DateTime";
 
 import {
   threadRuntimeIsActive,
+  type EnvironmentThreadShell,
   type ThreadRunSummary,
   type ThreadRuntimeSummary,
   type ThreadStructure,
@@ -580,6 +581,30 @@ export function limitRecoveryOwnsSnooze(input: {
     snoozedUntil != null &&
     Date.parse(snoozedUntil) === Date.parse(resetAt)
   );
+}
+
+/**
+ * Threads in the environment stopped by a usage limit on the provider instance, oldest
+ * first; each resumes with a manual continuation of its latest run.
+ */
+export function limitStoppedThreads(
+  shells: ReadonlyArray<EnvironmentThreadShell>,
+  scope: Pick<EnvironmentThreadShell, "environmentId" | "providerInstanceId">,
+): ReadonlyArray<EnvironmentThreadShell & { readonly latestRun: ThreadRunSummary }> {
+  return shells
+    .filter(
+      (shell): shell is EnvironmentThreadShell & { readonly latestRun: ThreadRunSummary } =>
+        shell.environmentId === scope.environmentId &&
+        shell.providerInstanceId === scope.providerInstanceId &&
+        shell.latestRun?.status === "failed" &&
+        shell.runtime?.lastErrorClass === "usage_limit" &&
+        shell.archivedAt === null &&
+        shell.deletedAt === null &&
+        shell.settledOverride !== "settled" &&
+        !shell.hasPendingApprovals &&
+        !shell.hasPendingUserInput,
+    )
+    .sort((left, right) => left.updatedAt.localeCompare(right.updatedAt));
 }
 
 export function threadRuntimeHasInterruptibleRun(

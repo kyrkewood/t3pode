@@ -2,8 +2,11 @@ import { squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime"
 import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
 import { AsyncResult } from "effect/reactivity";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
-import { limitRecoveryOwnsSnooze } from "@t3tools/client-runtime/state/thread-execution";
-import type { EnvironmentId } from "@t3tools/contracts";
+import {
+  limitRecoveryOwnsSnooze,
+  limitStoppedThreads,
+} from "@t3tools/client-runtime/state/thread-execution";
+import { MessageId, type EnvironmentId } from "@t3tools/contracts";
 import {
   CHATGPT_USAGE_LIMIT_CODE,
   CHATGPT_USAGE_URL,
@@ -19,6 +22,8 @@ import { tryOpenExternalUrl } from "../../lib/openExternalUrl";
 import { ProviderIcon } from "../../components/ProviderIcon";
 import { AppText as Text } from "../../components/ui/AppText";
 import { useDeadlinePassed } from "../../lib/clock";
+import { uuidv4 } from "../../lib/uuid";
+import { useThreadShells } from "../../state/entities";
 import { threadEnvironment } from "../../state/threads";
 import { useAtomCommand } from "../../state/use-atom-command";
 
@@ -31,6 +36,8 @@ export function UsageLimitRecoveryCard({
 }) {
   const gt = useGT();
   const updateMetadata = useAtomCommand(threadEnvironment.updateMetadata);
+  const startTurn = useAtomCommand(threadEnvironment.startTurn);
+  const shells = useThreadShells();
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const resetAt = thread.runtime?.usageLimitResetAt ?? null;
@@ -65,6 +72,40 @@ export function UsageLimitRecoveryCard({
     !runId
   )
     return null;
+  // The thread's own Resume covers one; after an early reset the rest wait on the old time.
+  const stopped = limitStoppedThreads(shells, {
+    environmentId,
+    providerInstanceId: thread.providerInstanceId,
+  });
+  const canResumeAll = stopped.length > 1;
+  async function resumeAll() {
+    setPending(true);
+    setError(null);
+    const results = await Promise.all(
+      stopped.map((stoppedThread) =>
+        startTurn({
+          environmentId,
+          input: {
+            creationSource: "mobile",
+            threadId: stoppedThread.id,
+            manualContinuationOfRunId: stoppedThread.latestRun.runId,
+            message: {
+              messageId: MessageId.make(uuidv4()),
+              role: "user",
+              text: "",
+              attachments: [],
+            },
+            runtimeMode: stoppedThread.runtimeMode,
+            interactionMode: stoppedThread.interactionMode,
+            dispatchMode: "start",
+          },
+        }),
+      ),
+    );
+    setPending(false);
+    const failed = results.filter(AsyncResult.isFailure).length;
+    if (failed > 0) setError(gt("Could not resume {count} threads.", { count: failed }));
+  }
   const resumes = canSchedule && scheduled;
   const resumesUpcoming = resumes && !displayPassed;
   const shownAt = resumesUpcoming ? displayAt : resetAt;
@@ -185,7 +226,7 @@ export function UsageLimitRecoveryCard({
                     "Usage limit reached. The provider did not report a reset time. Retry manually when your limit is available.",
                   )}
         </Text>
-        {chatGptLimit || canSchedule ? (
+        {chatGptLimit || canSchedule || canResumeAll ? (
           // The margins cancel the 44pt touch height so the links sit 8pt under the text.
           <View className="-mb-3 -mt-2 flex-row flex-wrap gap-x-4">
             {chatGptLimit ? (
@@ -215,6 +256,13 @@ export function UsageLimitRecoveryCard({
                   onPress={() => void toggle("snooze")}
                 />
               </>
+            ) : null}
+            {canResumeAll ? (
+              <RecoveryAction
+                label={gt("Resume all {count} now", { count: stopped.length })}
+                disabled={pending}
+                onPress={() => void resumeAll()}
+              />
             ) : null}
           </View>
         ) : null}

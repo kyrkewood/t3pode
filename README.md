@@ -47,6 +47,7 @@ T3POde is a fork of [pingdotgg/t3code](https://github.com/pingdotgg/t3code). Sam
 - **[Scheduled tasks](./docs/user/open-asks.md#asks-from-scheduled-tasks).** Each run's asks in one card, with **Go with recommendations** and **Done**.
 - **[Shared failures](./docs/user/open-asks.md#failures-that-hit-many-threads).** One outage, one item, one **Resume all**.
 - **Mobile.** The same list at the top of **Chats**.
+- **[Resume after an early reset](./docs/user/thread-sidebar.md#inspect-agent-work).** After a reset credit brings your allowance back, **Resume all N now** on the usage-limit notice continues every thread that provider's limit stopped, on web and mobile.
 - **Nothing gets buried.** Failed threads, unanswered asks and pending usage-limit resumes are never auto-settled. A usage-limit failure whose reset has passed now resumes instead of staying failed.
 
 ## Install

@@ -268,6 +268,10 @@ The environment must be running when the reset arrives; it resumes overdue
 continuations after a restart. Stopping the thread, sending a new message,
 archiving, or settling it prevents a pending continuation from starting.
 
+If your allowance comes back early, for example after a reset credit, choose
+**Resume all N now** on any limited thread to continue every thread that the same
+provider's limit stopped, instead of resuming each one.
+
 Choose **Snooze until reset** to hide the thread until its allowance returns.
 Snooze and auto-resume are independent: snooze alone wakes the thread without
 sending a message; enabling both wakes and continues it. **Wake now** cancels
