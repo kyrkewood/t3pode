@@ -101,3 +101,15 @@ export function detectAsk(text: string): DetectedAsk | null {
   const summary = inferAsk(text);
   return summary === null ? null : { kind: "inferred", summary };
 }
+
+/**
+ * Detects an ask in the end of a longer message. The cut is not on a line start and the fence
+ * state before it is unknown, so the partial first line is dropped and both fence states are
+ * tried: missing an ask settles the thread, while a spurious one only keeps it.
+ */
+export function detectAskInTail(tail: string, truncated: boolean): DetectedAsk | null {
+  if (!truncated) return detectAsk(tail);
+  const newline = tail.indexOf("\n");
+  const whole = newline === -1 ? tail : tail.slice(newline + 1);
+  return detectAsk(whole) ?? detectAsk(`\`\`\`\n${whole}`);
+}

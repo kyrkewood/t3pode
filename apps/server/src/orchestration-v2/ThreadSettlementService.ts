@@ -3,7 +3,7 @@ import {
   isPullRequestWatchTask,
   turnItemUpdateCanEndBackgroundWork,
 } from "@t3tools/shared/orchestrationV2PendingBackgroundWork";
-import { detectAsk } from "@t3tools/shared/askDetection";
+import { detectAskInTail } from "@t3tools/shared/askDetection";
 import { resolveProjectScripts, settleProjectScript } from "@t3tools/shared/projectScripts";
 import { resolveProjectSettings } from "@t3tools/shared/projectSettings";
 import { visibleThreadPullRequests } from "@t3tools/shared/threadPullRequests";
@@ -288,7 +288,9 @@ export function resolveAutoSettlementAt(input: {
     thread.branchPullRequest != null;
   if (input.autoSettleKeepPullRequests === true && hasPullRequest) return null;
   // Without a pull request, an agent waiting on the user ("give me the go-ahead") is not done.
-  if (!hasPullRequest && detectAsk(thread.latestAssistantMessageTail ?? "") !== null) return null;
+  const tail = thread.latestAssistantMessageTail ?? "";
+  const truncated = tail.length >= ProjectionStore.SETTLEMENT_MESSAGE_TAIL_CHARS;
+  if (!hasPullRequest && detectAskInTail(tail, truncated) !== null) return null;
   if (input.autoSettleAfterDays === null) return null;
   const snoozedUntilMs = toMillis(thread.snoozedUntil);
   const timerWakeAtMs =
