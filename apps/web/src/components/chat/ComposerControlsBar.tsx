@@ -24,6 +24,8 @@ import { cn } from "~/lib/utils";
 import { resolveComposerTraitsInput } from "./composerProviderState";
 import { useApplyThreadModelPick } from "./useApplyThreadModelPick";
 import { useStableCallback } from "../../hooks/useStableCallback";
+import { useModelRouteDetail } from "./useModelRouteDetail";
+import type { ThreadModelRoute } from "@t3tools/contracts";
 import {
   ComposerEffortColumn,
   ComposerPickerFooter,
@@ -76,6 +78,7 @@ export function ComposerControlsBar(props: {
   selectedModelSelection: ModelSelection;
   onProviderModelSelect: ChatComposerProps["onProviderModelSelect"];
   activeThreadModelSelection: ChatComposerProps["activeThreadModelSelection"];
+  activeThreadModelRoute: ThreadModelRoute | null | undefined;
   selectedModelForPickerWithCustomFallback: string;
   lockedProvider: ChatComposerProps["lockedProvider"];
   lockedContinuationGroupKey: string | null;
@@ -120,6 +123,7 @@ export function ComposerControlsBar(props: {
     selectedModelSelection,
     onProviderModelSelect,
     activeThreadModelSelection,
+    activeThreadModelRoute,
     selectedModelForPickerWithCustomFallback,
     lockedProvider,
     lockedContinuationGroupKey,
@@ -165,6 +169,7 @@ export function ComposerControlsBar(props: {
     onPromptEdit,
   });
   const effort = describeComposerEffort(traitsInput, props.effortDisplay, controlSize, m);
+  const routeDetail = useModelRouteDetail(activeThreadModelRoute);
   const restingBlockDefs = showModeBlock
     ? [
         {
@@ -220,7 +225,11 @@ export function ComposerControlsBar(props: {
         composerControlsCollapsed ? "min-w-13 shrink text-xs!" : "min-w-13",
       )}
       triggerSuffix={effort.suffix}
-      triggerDetail={effort.detail}
+      triggerDetail={
+        routeDetail === null
+          ? effort.detail
+          : [routeDetail, effort.detail].filter(Boolean).join(" · ")
+      }
       triggerShortcuts={
         pickerOwnsModeShortcut ? "composer.effort composer.mode" : "composer.effort"
       }

@@ -13,6 +13,7 @@ import { useClientSettings } from "../../hooks/useSettings";
 import {
   defaultModelSelectionsAreMixed,
   getCustomModelOptionsByInstance,
+  withAutoModelOption,
 } from "../../modelSelection";
 import { providerInstanceEntriesFor } from "../../providerInstances";
 import { useEnvironmentProviders, useEnvironments } from "../../state/environments";
@@ -78,11 +79,15 @@ export function ProjectDefaultsSettings({ category }: { category: ProjectSetting
     m,
   );
   const selection = presentation.selection;
-  const modelOptions = getCustomModelOptionsByInstance(
-    settings,
-    providers,
-    selection?.instanceId,
-    selection?.model,
+  const autoLabel = gt("Auto", { $context: "T3 picks the model" });
+  const modelOptions = new Map(
+    Array.from(
+      getCustomModelOptionsByInstance(settings, providers, selection?.instanceId, selection?.model),
+      ([instanceId, options]) => {
+        const entry = entries.find((candidate) => candidate.instanceId === instanceId);
+        return [instanceId, entry ? withAutoModelOption(entry, options, autoLabel) : options];
+      },
+    ),
   );
   const activeEntry = entries.find((entry) => entry.instanceId === selection?.instanceId);
   const mixedModel = defaultModelSelectionsAreMixed(
