@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { detectAsk, extractNeedsYouLines } from "./askDetection.ts";
+import { detectAsk, detectAskInTail, extractNeedsYouLines } from "./askDetection.ts";
 
 describe("extractNeedsYouLines", () => {
   it("reads trailing marker lines in order", () => {
@@ -69,5 +69,23 @@ describe("detectAsk", () => {
     ],
   ])("does not infer an ask from %s", (_label, text) => {
     expect(detectAsk(text)).toBeNull();
+  });
+});
+
+describe("detectAskInTail", () => {
+  const ask = "Give me the go-ahead and I'll open a PR.";
+
+  it("finds an ask when the cut landed inside a code fence", () => {
+    const cut = `partial line\nmore code\n\`\`\`\n${ask}`;
+    expect(detectAsk(cut)).toBeNull();
+    expect(detectAskInTail(cut, true)?.kind).toBe("inferred");
+  });
+
+  it("drops the partial first line so a cut marker is not trusted", () => {
+    expect(detectAskInTail("x Needs you: merge it\nAll done.", true)).toBeNull();
+  });
+
+  it("reads an untruncated message whole", () => {
+    expect(detectAskInTail(ask, false)?.kind).toBe("inferred");
   });
 });

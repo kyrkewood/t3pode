@@ -1325,7 +1325,7 @@ type SettlementThreadRow = Pick<
 };
 
 // Ask detection reads only the closing lines, so settlement never loads a whole reply.
-const SETTLEMENT_MESSAGE_TAIL_CHARS = 2000;
+export const SETTLEMENT_MESSAGE_TAIL_CHARS = 2000;
 
 type ShellRunItemCountRow = {
   readonly thread_id: string;
