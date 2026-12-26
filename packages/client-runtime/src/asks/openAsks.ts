@@ -1,7 +1,5 @@
-import type {
-  OrchestrationV2LatestVisibleMessageSummary,
-  ScheduledTaskId,
-} from "@t3tools/contracts";
+import type { ScheduledTaskId } from "@t3tools/contracts/baseSchemas";
+import type { OrchestrationV2LatestVisibleMessageSummary } from "@t3tools/contracts/orchestrationV2";
 import {
   detectAsk,
   extractMarkerBlock,

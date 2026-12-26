@@ -1,8 +1,8 @@
 import { Link } from "@tanstack/react-router";
-import { T, useGT } from "gt-react";
+import { T, useGT, useMessages } from "gt-react";
 import { useId } from "react";
 
-import { formatRelativeTimeLabel } from "../../timestampFormat";
+import { formatRelativeTimeLabel } from "@t3tools/client-runtime/relative-time";
 import { Button } from "../ui/button";
 import type { OpenAsk } from "./openAsks.logic";
 
@@ -22,6 +22,7 @@ export function ScheduledAskCard({
   readonly onDone: (ask: OpenAsk) => void;
 }) {
   const gt = useGT();
+  const m = useMessages();
   const { thread } = ask;
   const titleId = useId();
   const lines =
@@ -40,8 +41,8 @@ export function ScheduledAskCard({
         </Link>
         <span className="shrink-0 text-xs text-muted-foreground">
           {projectTitle === undefined
-            ? formatRelativeTimeLabel(ask.since, nowMs)
-            : `${projectTitle} · ${formatRelativeTimeLabel(ask.since, nowMs)}`}
+            ? formatRelativeTimeLabel(ask.since, m, nowMs)
+            : `${projectTitle} · ${formatRelativeTimeLabel(ask.since, m, nowMs)}`}
         </span>
       </span>
       {lines.length === 0 ? null : (
@@ -68,7 +69,7 @@ export function ScheduledAskCard({
             disabled={sending}
             onClick={() => onGoWithRecommendations(ask)}
           >
-            {sending ? gt("Sending…") : gt("Go with recommendations")}
+            {sending ? gt`Sending…` : gt`Go with recommendations`}
           </Button>
         ) : null}
       </span>

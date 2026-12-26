@@ -1,6 +1,6 @@
-import { useGT } from "gt-react";
+import { useGT, useMessages } from "gt-react";
 
-import { formatRelativeTimeLabel } from "../../timestampFormat";
+import { formatRelativeTimeLabel } from "@t3tools/client-runtime/relative-time";
 import { Alert, AlertAction, AlertDescription, AlertTitle } from "../ui/alert";
 import { Button } from "../ui/button";
 import type { Incident } from "./incidents.logic";
@@ -21,15 +21,16 @@ export function IncidentCard({
   readonly onDismiss: (key: string) => void;
 }) {
   const gt = useGT();
+  const m = useMessages();
   const count = incident.threads.length;
   const titles = incident.threads.slice(0, TITLES_SHOWN).map(({ thread }) => thread.title);
   const more = count - titles.length;
   return (
     <Alert variant="warning" controlAlignment="first-line">
       <AlertTitle>
-        {gt("{count} threads stopped on the same error", { count })}
+        {gt`${{ count }} threads stopped on the same error`}
         <span className="ms-2 text-xs font-normal text-muted-foreground">
-          {formatRelativeTimeLabel(incident.since, nowMs)}
+          {formatRelativeTimeLabel(incident.since, m, nowMs)}
         </span>
       </AlertTitle>
       <AlertDescription>
@@ -40,16 +41,16 @@ export function IncidentCard({
         </span>
         <span className="line-clamp-2 text-xs">
           {more > 0
-            ? gt("{titles} and {more} more", { titles: titles.join(" · "), more })
+            ? gt`${{ titles: titles.join(" · ") }} and ${{ more }} more`
             : titles.join(" · ")}
         </span>
       </AlertDescription>
       <AlertAction>
         <Button size="compact" variant="ghost" onClick={() => onDismiss(incident.key)}>
-          {gt("Dismiss")}
+          {gt`Dismiss`}
         </Button>
         <Button size="compact" disabled={resuming} onClick={() => onResume(incident)}>
-          {resuming ? gt("Resuming…") : gt("Resume all")}
+          {resuming ? gt`Resuming…` : gt`Resume all`}
         </Button>
       </AlertAction>
     </Alert>

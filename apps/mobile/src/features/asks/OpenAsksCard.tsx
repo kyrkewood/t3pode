@@ -1,6 +1,6 @@
 import type { OpenAsk, OpenAskKind } from "@t3tools/client-runtime/asks/open-asks";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
-import { msg, useGT, useMessages } from "gt-react-native";
+import { msg, part, plural, useGT, useMessages } from "gt-react-native";
 import { useState } from "react";
 import { Pressable, View } from "react-native";
 
@@ -18,7 +18,7 @@ const KIND_LABEL = {
   failed: msg("Failed"),
   inferred: msg("Might need you"),
   unread: msg("Finished, unread"),
-} satisfies Record<OpenAskKind, ReturnType<typeof msg>>;
+} satisfies Record<OpenAskKind, string>;
 
 /** Everything waiting on the user, folded at the top of Chats; sweeps first, one card each. */
 export function OpenAsksCard(props: {
@@ -42,9 +42,13 @@ export function OpenAsksCard(props: {
         className="min-h-12 flex-row items-center gap-2 px-4 active:opacity-70"
       >
         <AppText textRole="footnote" className="flex-1 font-t3-medium text-foreground">
-          {gt("{count, plural, one {{count} needs you} other {{count} need you}}", {
-            count: props.count,
-          })}
+          {gt`${plural(
+            { count: props.count },
+            {
+              one: part`${{ count: props.count }} needs you`,
+              other: part`${{ count: props.count }} need you`,
+            },
+          )}`}
         </AppText>
         <SymbolView
           name={expanded ? "chevron.up" : "chevron.down"}
@@ -57,7 +61,7 @@ export function OpenAsksCard(props: {
           {props.scheduled.length === 0 ? null : (
             <View className="gap-2">
               <AppText textRole="label" className="font-t3-medium text-foreground-muted">
-                {gt("From scheduled tasks")}
+                {gt`From scheduled tasks`}
               </AppText>
               {props.scheduled.map((ask) => {
                 const lines =
@@ -91,15 +95,15 @@ export function OpenAsksCard(props: {
                       <Button
                         size="compact"
                         tone="text"
-                        label={gt("Done")}
-                        accessibilityLabel={gt("Done: {title}", { title: ask.thread.title })}
+                        label={gt`Done`}
+                        accessibilityLabel={gt`Done: ${{ title: ask.thread.title }}`}
                         onPress={() => props.onDone(ask.thread)}
                       />
                       {ask.kind === "marked" || ask.kind === "inferred" ? (
                         <Button
                           size="compact"
                           tone="primary"
-                          label={gt("Go with recommendations")}
+                          label={gt`Go with recommendations`}
                           loading={sendingKeys.has(ask.key)}
                           onPress={() => void goWithRecommendations(ask)}
                         />
