@@ -2768,7 +2768,9 @@ export function threadShellFromProjection(
     ),
     latestUserMessageAt: latestUserMessage?.updatedAt ?? null,
     latestUserAuthoredMessageAt,
-    latestUserMessageScheduledTaskId: latestUserMessage?.scheduledTaskId ?? null,
+    ...(latestUserMessage?.scheduledTaskId
+      ? { latestUserMessageScheduledTaskId: latestUserMessage.scheduledTaskId }
+      : {}),
     hasActionableProposedPlan: projection.plans.some(
       (plan) => plan.kind === "proposed_plan" && plan.status === "active",
     ),
@@ -3098,7 +3100,9 @@ function shellFromState(input: {
     latestVisibleMessage: input.state.latestVisibleMessage,
     latestUserMessageAt: input.state.latestUserMessageAt,
     latestUserAuthoredMessageAt: input.state.latestUserAuthoredMessageAt,
-    latestUserMessageScheduledTaskId: input.state.latestUserMessageScheduledTaskId,
+    ...(input.state.latestUserMessageScheduledTaskId
+      ? { latestUserMessageScheduledTaskId: input.state.latestUserMessageScheduledTaskId }
+      : {}),
     hasActionableProposedPlan: input.state.hasActionableProposedPlan,
     pendingBackgroundTasks: input.state.pendingBackgroundTasks,
     ...(input.state.runningSubagentCount > 0 ||
@@ -13562,7 +13566,10 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
               ) AS pending_link_request_payload_json,
               ${awarenessOnly ? sql`NULL` : latestUserMessageAt} AS latest_user_message_at,
               ${awarenessOnly ? linkReplyAt : latestUserAuthoredMessageAt} AS latest_user_authored_message_at,
-              (
+              ${
+                awarenessOnly
+                  ? sql`NULL`
+                  : sql`(
                 SELECT json_extract(message.payload_json, '$.scheduledTaskId')
                 FROM orchestration_v2_projection_messages message
                 WHERE message.thread_id = t.thread_id
@@ -13570,8 +13577,12 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
                   AND NOT ${isIdleCompactionMessage("message")}
                 ORDER BY message.updated_at DESC, message.message_id DESC
                 LIMIT 1
-              ) AS latest_user_message_scheduled_task_id,
-              (
+              )`
+              } AS latest_user_message_scheduled_task_id,
+              ${
+                awarenessOnly
+                  ? sql`NULL`
+                  : sql`(
                 SELECT json_object(
                   'id', message.message_id,
                   'role', message.role,
@@ -13585,7 +13596,8 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
                   AND NOT ${isIdleCompactionMessage("message")}
                 ORDER BY message.created_at DESC, message.message_id DESC
                 LIMIT 1
-              ) AS latest_message_json,
+              )`
+              } AS latest_message_json,
               EXISTS (
                 SELECT 1
                 FROM orchestration_v2_projection_plans plan

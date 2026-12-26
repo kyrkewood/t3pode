@@ -1,6 +1,8 @@
 import { assert, it } from "@effect/vitest";
 import type * as ProviderAdapter from "@t3tools/provider-core/server/ProviderAdapter";
 import { CommandId, MessageId, ProjectId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import { AUTO_MODEL_SLUG } from "@t3tools/contracts/modelRouting";
+import type { ServerProvider } from "@t3tools/contracts/server";
 import { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import * as Cause from "effect/Cause";
 import * as DateTime from "effect/DateTime";
@@ -16,6 +18,7 @@ import * as Stream from "effect/Stream";
 
 import * as McpToolkitSupport from "../../testkit/McpToolkitSupport.ts";
 import * as ServerConfig from "../config.ts";
+import * as ProviderRegistryMock from "../provider/testUtils/providerRegistryMock.ts";
 import * as ManagedProjectFolders from "../project/ManagedProjectFolders.ts";
 import * as ProjectService from "../project/ProjectService.ts";
 import * as ProjectSetupScriptRunner from "../project/ProjectSetupScriptRunner.ts";
@@ -29,6 +32,7 @@ import {
   layerTaskFoldersWithGit,
   type TaskFoldersTestState,
 } from "../workspace/TaskFolders.testkit.ts";
+import { ClaudeProviderCapabilities } from "./Adapters/ClaudeAdapterSupport.ts";
 import { CodexProviderCapabilities } from "./Adapters/CodexAdapterSupport.ts";
 import * as EffectOutbox from "./EffectOutbox.ts";
 import * as ProviderAdapterRegistry from "./ProviderAdapterRegistry.ts";
@@ -51,8 +55,24 @@ const codexAdapter: ProviderAdapter.ProviderAdapter["Service"] = {
   openSession: () => Effect.die("provider execution is disabled in launch tests"),
 };
 
+const claudeModelSelection = {
+  instanceId: ProviderInstanceId.make("claudeAgent"),
+  model: "claude-opus-5-5",
+} as const;
+
+const claudeAdapter: ProviderAdapter.ProviderAdapter["Service"] = {
+  instanceId: claudeModelSelection.instanceId,
+  driver: ProviderDriverKind.make("claudeAgent"),
+  getCapabilities: () => Effect.succeed(ClaudeProviderCapabilities),
+  planSelectionTransition: () => Effect.succeed({ type: "apply_on_next_turn" }),
+  openSession: () => Effect.die("provider execution is disabled in launch tests"),
+};
+
 interface LaunchFixtureOptions {
   readonly workspaceRoot: string;
+  readonly adapters?: ReadonlyArray<ProviderAdapter.ProviderAdapter["Service"]>;
+  readonly providers?: ReadonlyArray<ServerProvider>;
+  readonly generateModelRoute?: TextGeneration.TextGeneration["Service"]["generateModelRoute"];
   readonly runSetup?: ProjectSetupScriptRunner.ProjectSetupScriptRunner["Service"]["runForThread"];
   readonly taskFolders?: Layer.Layer<TaskFolders.TaskFolders>;
   readonly generateBranchName?: TextGeneration.TextGeneration["Service"]["generateBranchName"];
@@ -82,7 +102,10 @@ const makeLaunchFixture = (options: LaunchFixtureOptions) => {
     prefix: "t3-launch-test-",
     name: "thread-launch",
     baseDir: options.workspaceRoot,
-    adapterRegistry: ProviderAdapterRegistry.layerFromAdapters([codexAdapter]),
+    adapterRegistry: ProviderAdapterRegistry.layerFromAdapters(options.adapters ?? [codexAdapter]),
+    ...(options.providers === undefined
+      ? {}
+      : { providerRegistry: ProviderRegistryMock.layer(options.providers) }),
     ...(options.serverSettings === undefined ? {} : { settings: options.serverSettings }),
   });
   const overrides = Layer.mergeAll(
@@ -113,6 +136,9 @@ const makeLaunchFixture = (options: LaunchFixtureOptions) => {
           generateThreadTitle: () => Effect.succeed({ title: "Generated title" }),
           generateBranchName:
             options.generateBranchName ?? (() => Effect.succeed({ branch: "generated-branch" })),
+          ...(options.generateModelRoute === undefined
+            ? {}
+            : { generateModelRoute: options.generateModelRoute }),
         }),
       ),
     ),
@@ -234,6 +260,90 @@ const preparationSettled = (threadId: ThreadId) =>
     );
     return yield* threads.getThreadProjection(threadId);
   });
+
+it.live(
+  "launches an Auto pick on the routed model and drops the route when the model changes",
+  () =>
+    withGitRepo("launch-auto-", ({ repo }) =>
+      Effect.gen(function* () {
+        const fixture = makeLaunchFixture({
+          workspaceRoot: repo,
+          adapters: [codexAdapter, claudeAdapter],
+          providers: [
+            {
+              instanceId: claudeModelSelection.instanceId,
+              driver: ProviderDriverKind.make("claudeAgent"),
+              enabled: true,
+              installed: true,
+              version: null,
+              status: "ready",
+              auth: { status: "authenticated" },
+              checkedAt: "2026-12-01T00:00:00.000Z",
+              models: [
+                {
+                  slug: "claude-opus-5-5",
+                  name: "Opus",
+                  isCustom: false,
+                  isDefault: true,
+                  capabilities: null,
+                },
+                { slug: "claude-haiku-5-5", name: "Haiku", isCustom: false, capabilities: null },
+              ],
+              slashCommands: [],
+              skills: [],
+            },
+          ],
+          generateModelRoute: (input) =>
+            Effect.succeed({ tier: "quick", reason: `Classified: ${input.message}` }),
+        });
+        yield* Effect.gen(function* () {
+          const launches = yield* ThreadLaunch.ThreadLaunchService;
+          const threads = yield* ThreadManagement.ThreadManagementService;
+          const launched = yield* launches.launch({
+            ...launchInput({
+              command: "command:auto",
+              thread: "thread:auto",
+              message: "Fix a typo",
+            }),
+            modelSelection: { instanceId: claudeModelSelection.instanceId, model: AUTO_MODEL_SLUG },
+          });
+          const projection = yield* threads.getThreadProjection(launched.threadId);
+          const routed = { instanceId: claudeModelSelection.instanceId, model: "claude-haiku-5-5" };
+          assert.deepEqual(projection.thread.modelSelection, routed);
+          assert.deepEqual(projection.thread.modelRoute, {
+            tier: "quick",
+            reason: "Classified: Fix a typo",
+          });
+          assert.deepEqual(projection.runs[0]?.modelSelection, routed);
+
+          yield* threads
+            .dispatch({
+              type: "thread.model-selection.set",
+              commandId: CommandId.make("command:auto:set-auto"),
+              threadId: launched.threadId,
+              modelSelection: {
+                instanceId: claudeModelSelection.instanceId,
+                model: AUTO_MODEL_SLUG,
+              },
+            })
+            .pipe(Effect.flip);
+          assert.deepEqual(
+            (yield* threads.getThreadProjection(launched.threadId)).thread.modelSelection,
+            routed,
+          );
+
+          yield* threads.dispatch({
+            type: "thread.model-selection.set",
+            commandId: CommandId.make("command:auto:set-opus"),
+            threadId: launched.threadId,
+            modelSelection: claudeModelSelection,
+          });
+          const changed = yield* threads.getThreadProjection(launched.threadId);
+          assert.isNull(changed.thread.modelRoute);
+        }).pipe(Effect.provide(fixture.layer));
+      }),
+    ),
+);
 
 it.live("bounds concurrent first launches to one thread per command and replays idempotently", () =>
   withGitRepo("launch-concurrent-", ({ repo }) =>

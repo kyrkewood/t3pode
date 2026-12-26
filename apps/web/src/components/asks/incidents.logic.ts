@@ -2,7 +2,7 @@ import { scopedThreadKey, scopeThreadRef } from "@t3tools/client-runtime/environ
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/models";
 import { effectiveSnoozed } from "@t3tools/client-runtime/state/thread-settled";
 
-import { filterSidebarV2VisibleThreads } from "../Sidebar.logic";
+import { filterVisibleThreadListThreads } from "@t3tools/client-runtime/state/thread-list";
 
 // Three threads failing alike is rarely a coincidence; two could be.
 const MIN_INCIDENT_THREADS = 3;
@@ -61,11 +61,9 @@ export function deriveIncidents(input: {
 }): Incident[] {
   const nowMs = Date.parse(input.now);
   const bySignature = new Map<string, FailedThread[]>();
-  for (const thread of filterSidebarV2VisibleThreads(
-    input.threads,
-    null,
-    input.delegatedUnderParent,
-  )) {
+  for (const thread of filterVisibleThreadListThreads(input.threads, {
+    delegatedUnderParent: input.delegatedUnderParent,
+  })) {
     const threadKey = scopedThreadKey(scopeThreadRef(thread.environmentId, thread.id));
     const failedAtMs = Date.parse(thread.latestRun?.completedAt ?? "");
     const signature = failureSignature(thread);

@@ -5,13 +5,10 @@ import {
   type OpenAskStatus,
 } from "@t3tools/client-runtime/asks/open-asks";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/models";
+import { filterVisibleThreadListThreads } from "@t3tools/client-runtime/state/thread-list";
 import { msg } from "gt-react";
 
-import {
-  filterSidebarV2VisibleThreads,
-  resolveThreadStatusPill,
-  type ThreadStatusPill,
-} from "../Sidebar.logic";
+import { resolveThreadStatusPill, type ThreadStatusPill } from "../Sidebar.logic";
 
 export {
   GO_WITH_RECOMMENDATIONS_MESSAGE,
@@ -39,7 +36,7 @@ export const OPEN_ASK_KIND_LABEL = {
   failed: msg("Failed"),
   inferred: msg("Might need you"),
   unread: msg("Finished, unread"),
-} satisfies Record<OpenAskKind, ReturnType<typeof msg>>;
+} satisfies Record<OpenAskKind, string>;
 
 function sidebarAskStatus(thread: EnvironmentThreadShell): OpenAskStatus {
   const pill = resolveThreadStatusPill({ thread });
@@ -56,7 +53,9 @@ export function deriveOpenAsks(input: {
   readonly now: string;
 }): OpenAsk[] {
   return deriveSharedOpenAsks({
-    threads: filterSidebarV2VisibleThreads(input.threads, null, input.delegatedUnderParent),
+    threads: filterVisibleThreadListThreads(input.threads, {
+      delegatedUnderParent: input.delegatedUnderParent,
+    }),
     statusOf: sidebarAskStatus,
     hiddenThreadKeys: input.hiddenThreadKeys,
     dismissedMessageIds: input.dismissedMessageIds,

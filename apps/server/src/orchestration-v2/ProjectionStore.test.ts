@@ -2915,7 +2915,7 @@ it.effect(
           yield* store.getThreadShell(threadId),
           listed,
           ProjectionStore.threadShellFromProjection(yield* store.getThreadProjection(threadId)),
-        ].map((shell) => shell?.latestUserMessageScheduledTaskId);
+        ].map((shell) => shell?.latestUserMessageScheduledTaskId ?? null);
       });
 
       const digest = (streaming: boolean) =>
@@ -9441,7 +9441,7 @@ it.layer(layerTest)("ProjectionStoreV2", (it) => {
     }),
   );
 
-  it.effect("recovers a reset already past at failure once, never after a continuation", () =>
+  it.effect("recovers a reset already past at failure once, then only on the refusal ladder", () =>
     Effect.gen(function* () {
       const store = yield* ProjectionStore.ProjectionStoreV2;
       const sql = yield* SqlClient.SqlClient;
@@ -9509,7 +9509,10 @@ it.layer(layerTest)("ProjectionStoreV2", (it) => {
       yield* sql`UPDATE orchestration_v2_projection_runs
         SET payload_json = json_set(payload_json, '$.usageLimitContinuationOfRunId', 'run:earlier')
         WHERE run_id = ${original.id}`;
-      assert.isUndefined(yield* find());
+      // A continuation that fails the same way is a refusal: it retries on upstream's bounded
+      // ladder, tied to the run it continues, instead of resuming again at once.
+      const refused = yield* find();
+      assert.strictEqual(refused?.refusedContinuationOfRunId, RunId.make("run:earlier"));
     }),
   );
 
