@@ -301,6 +301,10 @@ export function resolveAppModelSelectionForInstance(
     (candidate) => candidate.instanceId === instanceId,
   );
   if (!entry) return null;
+  // Auto is listed by `withAutoModelOption`, not by the catalog, so it needs its own pass-through.
+  if (selectedModel === AUTO_MODEL_SLUG && resolveModelRouteTiers(entry.snapshot) !== null) {
+    return AUTO_MODEL_SLUG;
+  }
   const options = getAppModelOptionsForInstance(
     settings,
     entry,
