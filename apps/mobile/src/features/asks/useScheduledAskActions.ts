@@ -7,18 +7,18 @@ import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
 } from "@t3tools/client-runtime/state/runtime";
-import { MessageId } from "@t3tools/contracts";
-import { useGT } from "gt-react-native";
+import { MessageId } from "@t3tools/contracts/baseSchemas";
+import { useGT, useMessages } from "gt-react-native";
 import { useState } from "react";
 
 import * as Dialog from "../../components/ui/Dialog";
-import { m } from "../../i18n/messages";
 import { uuidv4 } from "../../lib/uuid";
 import { threadEnvironment } from "../../state/threads";
 import { useAtomCommand } from "../../state/use-atom-command";
 
 export function useScheduledAskActions() {
   const gt = useGT();
+  const m = useMessages();
   const startTurn = useAtomCommand(threadEnvironment.startTurn, { reportFailure: false });
   const [sendingKeys, setSendingKeys] = useState<ReadonlySet<string>>(() => new Set());
 
@@ -47,9 +47,9 @@ export function useScheduledAskActions() {
     });
     if (result._tag === "Failure" && !isAtomCommandInterrupted(result)) {
       Dialog.alert(
-        gt("Could not send the reply"),
+        gt`Could not send the reply`,
         errorDisplayMessage(squashAtomCommandFailure(result), m) ??
-          gt("The ask is still listed here. Try again in a moment."),
+          gt`The ask is still listed here. Try again in a moment.`,
       );
     }
   };

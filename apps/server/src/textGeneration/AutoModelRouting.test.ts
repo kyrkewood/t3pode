@@ -1,10 +1,7 @@
-import {
-  AUTO_MODEL_SLUG,
-  ProviderDriverKind,
-  ProviderInstanceId,
-  type ServerProvider,
-  TextGenerationError,
-} from "@t3tools/contracts";
+import { TextGenerationError } from "@t3tools/contracts/git";
+import { AUTO_MODEL_SLUG } from "@t3tools/contracts/modelRouting";
+import { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+import type { ServerProvider } from "@t3tools/contracts/server";
 import { expect, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 

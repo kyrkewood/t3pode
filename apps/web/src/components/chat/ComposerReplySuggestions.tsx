@@ -12,7 +12,7 @@ export function ComposerReplySuggestions(props: {
   return (
     <div
       role="group"
-      aria-label={gt("Suggested replies")}
+      aria-label={gt`Suggested replies`}
       className="flex flex-wrap justify-end gap-1.5 px-1 pb-1.5"
     >
       {props.suggestions.map((suggestion) => (
@@ -26,7 +26,7 @@ export function ComposerReplySuggestions(props: {
           onClick={() => props.onPick(suggestion.text)}
         >
           <span className="truncate">
-            {suggestion.kind === "reply" ? suggestion.text : gt("Go with recommendations")}
+            {suggestion.kind === "reply" ? suggestion.text : gt`Go with recommendations`}
           </span>
         </Button>
       ))}

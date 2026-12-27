@@ -58,8 +58,8 @@ export function useResumeIncident() {
       toastManager.add(
         stackedThreadToast({
           type: "error",
-          title: gt("Some threads could not be resumed"),
-          description: gt("They are still listed here. Try again in a moment."),
+          title: gt`Some threads could not be resumed`,
+          description: gt`They are still listed here. Try again in a moment.`,
         }),
       );
     }

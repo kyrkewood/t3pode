@@ -1,4 +1,4 @@
-import type { ModelRouteTier } from "@t3tools/contracts";
+import type { ModelRouteTier } from "@t3tools/contracts/modelRouting";
 
 /**
  * Synthetic first messages shaped like the work T3 Code users send. No case reproduces a

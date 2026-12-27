@@ -44,8 +44,8 @@ export function useScheduledAskActions() {
       toastManager.add(
         stackedThreadToast({
           type: "error",
-          title: gt("Could not send the reply"),
-          description: gt("The ask is still listed here. Try again in a moment."),
+          title: gt`Could not send the reply`,
+          description: gt`The ask is still listed here. Try again in a moment.`,
         }),
       );
     }

@@ -12,14 +12,14 @@ export function ComposerReplySuggestions(props: {
   const gt = useGT();
   return (
     <View
-      accessibilityLabel={gt("Suggested replies")}
+      accessibilityLabel={gt`Suggested replies`}
       className="flex-row flex-wrap justify-end gap-2 pb-2"
     >
       {props.suggestions.map((suggestion) => (
         <Button
           key={`${suggestion.kind}:${suggestion.text}`}
           size="compact"
-          label={suggestion.kind === "reply" ? suggestion.text : gt("Go with recommendations")}
+          label={suggestion.kind === "reply" ? suggestion.text : gt`Go with recommendations`}
           onPress={() => props.onPick(suggestion.text)}
         />
       ))}

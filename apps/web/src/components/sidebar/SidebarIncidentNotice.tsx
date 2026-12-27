@@ -18,7 +18,7 @@ export function SidebarIncidentNotice() {
   return (
     <Alert variant="warning">
       <TriangleAlertIcon />
-      <AlertTitle>{gt("{count} threads stopped on shared errors", { count })}</AlertTitle>
+      <AlertTitle>{gt`${{ count }} threads stopped on shared errors`}</AlertTitle>
       <AlertAction>
         <Button
           size="compact"
@@ -27,7 +27,7 @@ export function SidebarIncidentNotice() {
             void navigate({ to: "/asks" });
           }}
         >
-          {gt("Review")}
+          {gt`Review`}
         </Button>
       </AlertAction>
     </Alert>

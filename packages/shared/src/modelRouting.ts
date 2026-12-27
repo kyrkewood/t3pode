@@ -1,12 +1,11 @@
 import {
   DEFAULT_MODEL_BY_PROVIDER,
   DEFAULT_TEXT_GENERATION_MODEL_BY_PROVIDER,
-  type ModelRouteTier,
-  type ModelSelection,
   type ProviderOptionDescriptor,
-  type ServerProvider,
-  type ServerProviderModel,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/model";
+import type { ModelRouteTier } from "@t3tools/contracts/modelRouting";
+import type { ModelSelection } from "@t3tools/contracts/modelSelection";
+import type { ServerProvider, ServerProviderModel } from "@t3tools/contracts/server";
 
 import { REASONING_EFFORT_OPTION_IDS } from "./model.ts";
 

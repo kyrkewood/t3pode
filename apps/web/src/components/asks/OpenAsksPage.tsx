@@ -11,7 +11,7 @@ import {
   useProjects,
   useQuietThreadShells,
 } from "../../state/entities";
-import { formatRelativeTimeLabel } from "../../timestampFormat";
+import { formatRelativeTimeLabel } from "@t3tools/client-runtime/relative-time";
 import { AppRouteModal, AppRouteModalClose } from "../AppRouteModal";
 import { Badge } from "../ui/badge";
 import { Button } from "../ui/button";
@@ -80,7 +80,7 @@ function AskRow({
             {thread.title}
           </span>
           <span className="shrink-0 text-xs text-muted-foreground">
-            {formatRelativeTimeLabel(ask.since, nowMs)}
+            {formatRelativeTimeLabel(ask.since, m, nowMs)}
           </span>
         </span>
         {ask.context === null ? null : (
@@ -138,7 +138,7 @@ export function OpenAsksPage() {
   const scheduledHeadingId = useId();
 
   return (
-    <AppRouteModal label={gt("Open asks")}>
+    <AppRouteModal label={gt`Open asks`}>
       <div className="flex min-h-0 min-w-0 flex-1 flex-col">
         <header className="flex min-h-12 shrink-0 items-center gap-2 border-b ps-5 pe-2">
           <h1 className="text-sm font-medium">
@@ -206,7 +206,7 @@ export function OpenAsksPage() {
                 {groups.map((group) => (
                   <section key={group.groupKey} aria-label={projectTitles.get(group.groupKey)}>
                     <h2 className="px-3 pb-1 text-xs font-medium text-muted-foreground">
-                      {projectTitles.get(group.groupKey) ?? gt("Unknown project")}
+                      {projectTitles.get(group.groupKey) ?? gt`Unknown project`}
                     </h2>
                     <ul className="flex flex-col">
                       {group.asks.map((ask) => (

@@ -1,6 +1,6 @@
 import { deriveOpenAsks, splitScheduledAsks } from "@t3tools/client-runtime/asks/open-asks";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
-import { isListedThreadLineage } from "@t3tools/contracts";
+import { isListedThreadLineage } from "@t3tools/contracts/orchestrationV2";
 import { useMemo } from "react";
 
 import { mobileAskStatus } from "./mobileAskStatus";

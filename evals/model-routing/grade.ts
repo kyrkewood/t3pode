@@ -1,4 +1,4 @@
-import type { ModelRouteTier } from "@t3tools/contracts";
+import type { ModelRouteTier } from "@t3tools/contracts/modelRouting";
 
 export interface RoutingSample {
   readonly id: string;

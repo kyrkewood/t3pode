@@ -1,10 +1,8 @@
-import {
-  type ChatAttachment,
-  type ModelSelection,
-  type ServerProvider,
-  type TextGenerationError,
-  type ThreadModelRoute,
-} from "@t3tools/contracts";
+import type { ChatAttachment } from "@t3tools/contracts/chatAttachment";
+import type { TextGenerationError } from "@t3tools/contracts/git";
+import type { ThreadModelRoute } from "@t3tools/contracts/modelRouting";
+import type { ModelSelection } from "@t3tools/contracts/modelSelection";
+import type { ServerProvider } from "@t3tools/contracts/server";
 import type { ModelRouteGenerationResult } from "@t3tools/provider-core/server/textGeneration";
 import { chooseRoutedTier, resolveModelRouteTiers } from "@t3tools/shared/modelRouting";
 import { exhaustedUsageWindow } from "@t3tools/shared/usageLimits";
