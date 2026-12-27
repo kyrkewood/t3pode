@@ -4,6 +4,8 @@ import { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/provi
 import type { ServerProvider } from "@t3tools/contracts/server";
 import { expect, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
+import * as Fiber from "effect/Fiber";
+import * as TestClock from "effect/testing/TestClock";
 
 import { routeAutoModel } from "./AutoModelRouting.ts";
 
@@ -68,6 +70,17 @@ it.effect("starts on standard without a reason when the classifier fails", () =>
         Effect.fail(new TextGenerationError({ operation: "generateModelRoute", detail: "down" })),
     });
     expect(result).toEqual({
+      modelSelection: { instanceId, model: "claude-opus-5-5" },
+      modelRoute: { tier: "standard", reason: null },
+    });
+  }),
+);
+
+it.effect("starts on standard when the classifier outlasts its 10 second budget", () =>
+  Effect.gen(function* () {
+    const fiber = yield* route({ classify: () => Effect.never }).pipe(Effect.forkChild);
+    yield* TestClock.adjust("10 seconds");
+    expect(yield* Fiber.join(fiber)).toEqual({
       modelSelection: { instanceId, model: "claude-opus-5-5" },
       modelRoute: { tier: "standard", reason: null },
     });
