@@ -2979,7 +2979,7 @@ type ShellThreadState = {
 
 // Shells carry only the end of a finished agent message, where Open asks reads a `Needs you:`
 // block. Settled threads and streaming text stay out so hydration and deltas stay small.
-const SHELL_MESSAGE_TAIL_CHARS = 2000;
+export const SHELL_MESSAGE_TAIL_CHARS = 2000;
 
 const ShellMessageRow = Schema.Struct({
   id: MessageId,
