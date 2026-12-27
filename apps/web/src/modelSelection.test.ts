@@ -1,3 +1,4 @@
+import { AUTO_MODEL_SLUG } from "@t3tools/contracts/modelRouting";
 import { ProjectId } from "@t3tools/contracts/baseSchemas";
 import { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import type { ServerProvider } from "@t3tools/contracts/server";
@@ -753,5 +754,58 @@ describe("composer fallback to another instance of the same driver", () => {
     expect(state.selectedModel).toBe("claude-opus-5-5");
     expect(traits.promptEffort).toBe("medium");
     expect(traits.modelOptionsForDispatch).toBeUndefined();
+  });
+});
+
+describe("picking Auto", () => {
+  const effort = (defaultId: string) => ({
+    optionDescriptors: [
+      {
+        id: "effort",
+        label: "Effort",
+        type: "select" as const,
+        options: ["low", "medium", "high"].map((id) => ({
+          id,
+          label: id,
+          ...(id === defaultId ? { isDefault: true } : {}),
+        })),
+      },
+    ],
+  });
+  const claude = (): ServerProvider => {
+    const base = provider({ instanceId: "claudeAgent" });
+    return {
+      ...base,
+      models: [
+        {
+          slug: "claude-opus-5-6",
+          name: "Opus",
+          isCustom: false,
+          isDefault: true,
+          capabilities: effort("medium"),
+        },
+        {
+          slug: "claude-haiku-5-5",
+          name: "Haiku",
+          isCustom: false,
+          capabilities: effort("medium"),
+        },
+      ],
+    };
+  };
+
+  it("keeps Auto where the catalog has tiers and not where it has one model", () => {
+    const settings = settingsWithProviderInstances();
+    const pick = (providers: ServerProvider[], instanceId: string) =>
+      resolveAppModelSelectionForInstance(
+        ProviderInstanceId.make(instanceId),
+        settings,
+        providers,
+        AUTO_MODEL_SLUG,
+      );
+    expect(pick([claude()], "claudeAgent")).toBe(AUTO_MODEL_SLUG);
+    expect(pick([provider({ instanceId: "codex", models: ["gpt-6-astra"] })], "codex")).toBe(
+      "gpt-6-astra",
+    );
   });
 });
