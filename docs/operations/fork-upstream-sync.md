@@ -1,6 +1,6 @@
 # Syncing the fork with upstream
 
-This fork tracks `pingdotgg/t3code`. Upstream moves by hundreds of commits a day, so a sync is a merge of `upstream/main` into a branch cut from `origin/main`, done often enough that it stays small. A scheduled task runs it weekly; this page is what that task, or you, follows.
+This fork tracks `pingdotgg/t3code`. Upstream moves by hundreds of commits a day, so a sync is a merge of `upstream/main` into a branch cut from `origin/main`, done often enough that it stays small. A scheduled task runs it daily; this page is what that task, or you, follows.
 
 ## Run a sync
 

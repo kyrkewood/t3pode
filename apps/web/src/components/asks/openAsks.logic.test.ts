@@ -71,6 +71,13 @@ function derive(
 describe("deriveOpenAsks", () => {
   it.each<[OpenAskKind, ThreadFixtureOverrides]>([
     ["input", { hasPendingUserInput: true }],
+    [
+      "input",
+      {
+        hasPendingUserInput: true,
+        pendingBackgroundTasks: [{ kind: "command", taskId: "task-1", needsUserAction: true }],
+      },
+    ],
     ["approval", { hasPendingApprovals: true }],
     ["guest", { pendingGuestMessageCount: 1 }],
     ["unread", UNREAD],
