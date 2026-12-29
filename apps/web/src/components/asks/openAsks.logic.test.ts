@@ -29,6 +29,7 @@ const UNREAD: ThreadFixtureOverrides = {
     completedAt: "2026-03-09T10:05:00.000Z",
   },
   lastVisitedAt: "2026-03-09T10:00:00.000Z",
+  runtime: { status: "completed" } as never,
 };
 
 function thread(id: string, overrides: ThreadFixtureOverrides = {}) {
@@ -201,7 +202,10 @@ describe("deriveOpenAsks with asks found in the last message", () => {
 
   it("ranks a marked ask after approvals and before plans and failures", () => {
     const asks = derive([
-      thread("failed", { latestRun: { ...UNREAD.latestRun!, status: "failed" } }),
+      thread("failed", {
+        latestRun: { ...UNREAD.latestRun!, status: "failed" },
+        runtime: { status: "failed" } as never,
+      }),
       withAssistantText(thread("marked"), "assistant", marked),
       thread("approval", { hasPendingApprovals: true }),
     ]);
