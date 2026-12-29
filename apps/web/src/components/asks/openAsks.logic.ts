@@ -6,9 +6,9 @@ import {
 } from "@t3tools/client-runtime/asks/open-asks";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/models";
 import { filterVisibleThreadListThreads } from "@t3tools/client-runtime/state/thread-list";
-import { msg } from "gt-react";
+import { mSource, msg } from "gt-react";
 
-import { resolveThreadStatusPill, type ThreadStatusPill } from "../Sidebar.logic";
+import { resolveThreadStatusPill } from "../Sidebar.logic";
 
 export {
   GO_WITH_RECOMMENDATIONS_MESSAGE,
@@ -18,7 +18,7 @@ export {
   type OpenAskKind,
 } from "@t3tools/client-runtime/asks/open-asks";
 
-const KIND_BY_PILL: Partial<Record<ThreadStatusPill["label"], OpenAskKind>> = {
+const KIND_BY_PILL: Partial<Record<string, OpenAskKind>> = {
   "Awaiting Input": "input",
   "Pending Approval": "approval",
   "Plan Ready": "plan",
@@ -41,7 +41,7 @@ export const OPEN_ASK_KIND_LABEL = {
 function sidebarAskStatus(thread: EnvironmentThreadShell): OpenAskStatus {
   const pill = resolveThreadStatusPill({ thread });
   if (pill === null) return null;
-  return KIND_BY_PILL[pill.label] ?? "busy";
+  return KIND_BY_PILL[mSource(pill.label)] ?? "busy";
 }
 
 /** Open asks over the threads the sidebar lists, read through the sidebar's status pill. */
