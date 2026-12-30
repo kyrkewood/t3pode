@@ -1,5 +1,8 @@
-import type { ScheduledTaskId } from "@t3tools/contracts/baseSchemas";
-import type { OrchestrationV2LatestVisibleMessageSummary } from "@t3tools/contracts/orchestrationV2";
+import type { MessageId, ScheduledTaskId } from "@t3tools/contracts/baseSchemas";
+import {
+  isListedThreadLineage,
+  type OrchestrationV2LatestVisibleMessageSummary,
+} from "@t3tools/contracts/orchestrationV2";
 import {
   detectAsk,
   extractMarkerBlock,
@@ -10,6 +13,7 @@ import * as DateTime from "effect/DateTime";
 
 import { scopedThreadKey, scopeThreadRef } from "../environment/scoped.ts";
 import type { EnvironmentThreadShell } from "../state/models.ts";
+import { resolveThreadListRowStatus, threadHasUnseenCompletion } from "../state/threadList.ts";
 import { effectiveSnoozed } from "../state/threadSettled.ts";
 
 export type OpenAskKind =
@@ -207,5 +211,70 @@ export function splitScheduledAsks(asks: readonly OpenAsk[]): {
   return {
     scheduled: asks.filter((ask) => ask.scheduledTaskId !== null),
     other: asks.filter((ask) => ask.scheduledTaskId === null),
+  };
+}
+
+/** Reads the mobile Chats list's own row status as an ask, so both agree on what needs the user. */
+export function threadListAskStatus(thread: EnvironmentThreadShell): OpenAskStatus {
+  switch (resolveThreadListRowStatus(thread)) {
+    case "approval":
+      return "approval";
+    case "input":
+    case "action":
+      return "input";
+    case "request":
+      return "guest";
+    case "failed":
+      return "failed";
+    // A usage-limited thread resumes on its own once the limit resets. A thread that is not
+    // connected or still preparing has nothing to ask yet.
+    case "limited":
+    case "working":
+    case "waiting":
+    case "preparing":
+    case "connecting":
+    case "reconnecting":
+    case "offline":
+      return "busy";
+    case "ready":
+      if (thread.interactionMode === "plan" && thread.hasActionableProposedPlan) return "plan";
+      return threadHasUnseenCompletion(thread) ? "unread" : null;
+  }
+}
+
+const NO_KEYS: ReadonlySet<string> = new Set();
+
+/** The asks a mobile Chats list shows, split into scheduled runs and the rest. */
+export function deriveThreadListAsks(threads: readonly EnvironmentThreadShell[], now: string) {
+  const asks = deriveOpenAsks({
+    threads: threads.filter(
+      (thread) => thread.archivedAt === null && isListedThreadLineage(thread.lineage),
+    ),
+    statusOf: threadListAskStatus,
+    hiddenThreadKeys: NO_KEYS,
+    dismissedMessageIds: NO_KEYS,
+    now,
+  });
+  return { count: asks.length, ...splitScheduledAsks(asks) };
+}
+
+/** The turn "Go with recommendations" starts on an ask's thread, in the thread's own modes. */
+export function goWithRecommendationsTurn(
+  thread: EnvironmentThreadShell,
+  messageId: MessageId,
+  createdAt: string,
+) {
+  return {
+    threadId: thread.id,
+    message: {
+      messageId,
+      role: "user" as const,
+      text: GO_WITH_RECOMMENDATIONS_MESSAGE,
+      attachments: [],
+    },
+    runtimeMode: thread.runtimeMode,
+    interactionMode: thread.interactionMode,
+    dispatchMode: "start" as const,
+    createdAt,
   };
 }

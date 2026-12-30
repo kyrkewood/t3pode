@@ -43,12 +43,12 @@ T3POde is a fork of [pingdotgg/t3code](https://github.com/pingdotgg/t3code). Sam
 
 - **[Open asks](./docs/user/open-asks.md).** One page, from the command palette, listing every thread waiting on you: questions, approvals, plans, failures, unread results.
 - **Asks in the reply.** A `Needs you:` line is an exact ask. A closing question or "let me know" is flagged **Might need you**, in eleven languages.
-- **[Suggested replies](./docs/user/open-asks.md#suggested-replies).** One-tap replies above the composer, on web and mobile: **Go with recommendations** after `Needs you:` lines, plus any `Reply:` lines the agent wrote.
+- **[Suggested replies](./docs/user/open-asks.md#suggested-replies).** One-tap replies above the composer, on web and both mobile clients: **Go with recommendations** after `Needs you:` lines, plus any `Reply:` lines the agent wrote.
 - **[Scheduled tasks](./docs/user/open-asks.md#asks-from-scheduled-tasks).** Each run's asks in one card, with **Go with recommendations** and **Done**.
 - **[Shared failures](./docs/user/open-asks.md#failures-that-hit-many-threads).** One outage, one item, one **Resume all**.
-- **Mobile.** The same list at the top of **Chats**.
-- **[Resume after an early reset](./docs/user/thread-sidebar.md#usage-limits-subagents-and-thread-details).** After a reset credit brings your allowance back, **Resume all N now** on the usage-limit notice continues every thread that provider's limit stopped, on web and mobile.
-- **[Auto model](./docs/user/composer.md#let-auto-pick-the-model).** Pick **Auto** for a new thread and T3 chooses a quick, standard or deep model for your first message, on web and mobile. The thread says why.
+- **Mobile.** The same list at the top of **Chats**, in both mobile clients.
+- **[Resume after an early reset](./docs/user/thread-sidebar.md#usage-limits-subagents-and-thread-details).** After a reset credit brings your allowance back, **Resume all N now** on the usage-limit notice continues every thread that provider's limit stopped, on web and both mobile clients.
+- **[Auto model](./docs/user/composer.md#let-auto-pick-the-model).** Pick **Auto** for a new thread and T3 chooses a quick, standard or deep model for your first message, on web and both mobile clients. The thread says why.
 - **Nothing gets buried.** Failed threads, unanswered asks and pending usage-limit resumes are never auto-settled. A usage-limit failure whose reset has passed now resumes instead of staying failed.
 
 ## Install
