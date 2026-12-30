@@ -1,7 +1,4 @@
-import {
-  GO_WITH_RECOMMENDATIONS_MESSAGE,
-  type OpenAsk,
-} from "@t3tools/client-runtime/asks/open-asks";
+import { goWithRecommendationsTurn, type OpenAsk } from "@t3tools/client-runtime/asks/open-asks";
 import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
 import {
   isAtomCommandInterrupted,
@@ -26,19 +23,7 @@ export function useScheduledAskActions() {
     setSendingKeys((current) => new Set(current).add(key));
     const result = await startTurn({
       environmentId: thread.environmentId,
-      input: {
-        threadId: thread.id,
-        message: {
-          messageId: MessageId.make(uuidv4()),
-          role: "user",
-          text: GO_WITH_RECOMMENDATIONS_MESSAGE,
-          attachments: [],
-        },
-        runtimeMode: thread.runtimeMode,
-        interactionMode: thread.interactionMode,
-        dispatchMode: "start",
-        createdAt: new Date().toISOString(),
-      },
+      input: goWithRecommendationsTurn(thread, MessageId.make(uuidv4()), new Date().toISOString()),
     });
     setSendingKeys((current) => {
       const next = new Set(current);

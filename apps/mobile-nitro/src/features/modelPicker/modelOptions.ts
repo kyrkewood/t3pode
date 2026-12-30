@@ -1,3 +1,4 @@
+import { withAutoModelOptions as withSharedAutoModelOptions } from "@t3tools/client-runtime/model-routing";
 import { resolveModelShortName } from "@t3tools/client-runtime/provider-clients";
 import {
   createProviderInstanceBadgeResolver,
@@ -183,6 +184,47 @@ function computeModelOptions(
   }
   return [...options.values()];
 }
+
+/**
+ * `options` with Auto leading each provider whose catalog can tell its tiers apart, as apps/mobile's
+ * new-task flow lists it. Only a launch resolves Auto, so offer it where a thread has not started.
+ */
+export function withAutoModelOptions(
+  config: ServerConfig | null,
+  options: ReadonlyArray<ModelOption>,
+  label: string,
+): ReadonlyArray<ModelOption> {
+  const cached = autoOptionsCache.get(options);
+  if (cached && cached.config === config && cached.label === label) return cached.result;
+  const result = withSharedAutoModelOptions(config, options, (lead, selection) => ({
+    key: `${selection.instanceId}:${selection.model}`,
+    label,
+    shortName: label,
+    providerKey: lead.providerKey,
+    providerLabel: lead.providerLabel,
+    providerIconUrl: lead.providerIconUrl,
+    providerBadge: lead.providerBadge,
+    driver: lead.driver,
+    isDefault: false,
+    isLegacy: false,
+    supportsAudioInput: false,
+    capabilities: null,
+    supportedRuntimeModes: lead.supportedRuntimeModes,
+    selection,
+  }));
+  autoOptionsCache.set(options, { config, label, result });
+  return result;
+}
+
+// `buildModelOptions` returns one array per config, and the picker and composer ask on every render.
+const autoOptionsCache = new WeakMap<
+  ReadonlyArray<ModelOption>,
+  {
+    readonly config: ServerConfig | null;
+    readonly label: string;
+    readonly result: ReadonlyArray<ModelOption>;
+  }
+>();
 
 export function groupByProvider(options: ReadonlyArray<ModelOption>): ReadonlyArray<ProviderGroup> {
   const groups = new Map<string, ProviderGroup & { models: ModelOption[] }>();

@@ -69,7 +69,7 @@ import {
   type ProviderGroup,
   withStoredThreadModelOptions,
 } from "../../lib/modelOptions";
-import { modelRouteNote } from "../../lib/modelRouteNote";
+import { modelRouteNote } from "@t3tools/client-runtime/model-routing";
 import { textGenerationConfig } from "@t3tools/client-runtime/settings-models";
 import { groupModelsBySubProvider } from "@t3tools/client-runtime/providerSubProviders";
 import { applyProviderOptionSelection } from "../../lib/providerOptions";

@@ -3,6 +3,7 @@ import {
   withRememberedModelOptions,
   withStoredModelOptions,
 } from "@t3tools/client-runtime/model-option-memory";
+import { modelRouteNote } from "@t3tools/client-runtime/model-routing";
 import { rankModelPickerSearch } from "@t3tools/client-runtime/model-search";
 import {
   isReasoningSelect,
@@ -15,6 +16,7 @@ import { resolveUnstartedThreadModelSelection } from "@t3tools/client-runtime/st
 import type { EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import { managedRuntimeModeDenial } from "@t3tools/contracts/managedPolicy";
 import type { ProviderOptionDescriptor } from "@t3tools/contracts/model";
+import { isAutoModelSelection } from "@t3tools/contracts/modelRouting";
 import type { ServerProvider } from "@t3tools/contracts/server";
 import type { ModelSelection } from "@t3tools/contracts/modelSelection";
 import type { RuntimeMode } from "@t3tools/contracts/providerPolicy";
@@ -92,6 +94,7 @@ import {
   groupByProvider,
   type ModelOption,
   optionDescriptors,
+  withAutoModelOptions,
   withOption,
 } from "./modelOptions.ts";
 import { ProviderIcon, ProviderInstanceIcon } from "./ProviderIcon.tsx";
@@ -147,6 +150,7 @@ const railAtom = Atom.make<Rail | null>(null).pipe(Atom.keepAlive);
  * else the composer's picks, else the thread's.
  */
 export function useThreadPicks(ref: ThreadRef | null) {
+  const m = useMessages();
   const shell = useAtomValue(ref ? environmentThreadShells.threadShellAtom(ref) : NO_SHELL);
   const settings = useAtomValue(ref ? composerSettingsAtom(ref) : NO_SETTINGS);
   const queuedEdit = useQueuedRunEdit(ref);
@@ -173,11 +177,20 @@ export function useThreadPicks(ref: ThreadRef | null) {
       : null) ??
     (draftProjectId ? defaultNewThreadModel(config, project, lastModel) : null);
   const options = buildModelOptions(config, selection, projectId);
-  const current = findModelOption(config, options, selection);
+  // Only a launch resolves Auto, so a new chat's picker offers it and a started thread's does not.
+  const pickerOptions =
+    draftProjectId === null
+      ? options
+      : withAutoModelOptions(config, options, m(msg({ context: "T3 picks the model" })`Auto`));
+  const current = findModelOption(config, pickerOptions, selection);
   return {
     config,
     projectId,
     options,
+    /** `options` as the model picker lists them. */
+    pickerOptions,
+    /** Why Auto picked the thread's model, until the composer picks another. */
+    routeNote: queuedEdit || settings.modelSelection ? null : modelRouteNote(shell?.modelRoute, m),
     selection,
     /** The model saved on the thread, whatever the composer has picked since. */
     stored: shell?.modelSelection ?? null,
@@ -270,6 +283,7 @@ type OptionsState = {
   readonly runtimeModes: ReadonlyArray<{ readonly mode: RuntimeMode; readonly label: string }>;
   readonly currentModelLabel: string | null;
   readonly showModelSubtitle: boolean;
+  readonly routeNote: string | null;
 };
 
 const ActionsContext = createContext<React.RefObject<PickerActions> | null>(null);
@@ -467,25 +481,29 @@ function ModelRowView(props: MainRowMap["model"]) {
           </View>
           {props.selected ? <Icon name="checkmark" size={17} color={theme.icon} /> : null}
         </Pressable>
-        <Pressable
-          onPress={() => actions?.current.toggleFavorite(props.option)}
-          accessibilityTitle={
-            props.favorite
-              ? m(
-                  msg`Remove from favorites: ${{ provider: props.option.providerLabel }}, ${{ model: props.option.label }}`,
-                )
-              : m(
-                  msg`Add to favorites: ${{ provider: props.option.providerLabel }}, ${{ model: props.option.label }}`,
-                )
-          }
-          layout={{ width: 44, height: 44, justifyContent: "center", alignItems: "center" }}
-        >
-          <Icon
-            name={props.favorite ? "star.fill" : "star"}
-            size={18}
-            color={props.favorite ? theme.icon : theme.iconSubtle}
-          />
-        </Pressable>
+        {isAutoModelSelection(props.option.selection) ? (
+          <View layout={{ width: 8 }} />
+        ) : (
+          <Pressable
+            onPress={() => actions?.current.toggleFavorite(props.option)}
+            accessibilityTitle={
+              props.favorite
+                ? m(
+                    msg`Remove from favorites: ${{ provider: props.option.providerLabel }}, ${{ model: props.option.label }}`,
+                  )
+                : m(
+                    msg`Add to favorites: ${{ provider: props.option.providerLabel }}, ${{ model: props.option.label }}`,
+                  )
+            }
+            layout={{ width: 44, height: 44, justifyContent: "center", alignItems: "center" }}
+          >
+            <Icon
+              name={props.favorite ? "star.fill" : "star"}
+              size={18}
+              color={props.favorite ? theme.icon : theme.iconSubtle}
+            />
+          </Pressable>
+        )}
       </View>
     </View>
   );
@@ -752,6 +770,11 @@ function OptionsCardView(props: { readonly state: OptionsState; readonly bottomI
           </Fragment>
         ))}
       </View>
+      {state.routeNote === null ? null : (
+        <Text fontSize={12} color={theme.tertiary} layout={{ paddingLeft: 6, paddingRight: 6 }}>
+          {state.routeNote}
+        </Text>
+      )}
     </View>
   );
 }
@@ -811,7 +834,7 @@ function ModelPickerContent() {
     ? findModelOption(draftConfig, draftOptions, draftTarget.selection)
     : null;
   const config = draftTarget ? draftConfig : threadPicks.config;
-  const options = draftTarget ? draftOptions : threadPicks.options;
+  const options = draftTarget ? draftOptions : threadPicks.pickerOptions;
   const selection = draftTarget ? draftTarget.selection : threadPicks.selection;
   const current = draftTarget ? draftCurrent : threadPicks.current;
   const runtimeMode = draftTarget ? draftTarget.runtimeMode : threadPicks.runtimeMode;
@@ -1011,6 +1034,7 @@ function ModelPickerContent() {
   const optionsSignature = [
     current?.key ?? "",
     currentInVisibleRail ? "1" : "0",
+    draftTarget ? "" : (threadPicks.routeNote ?? ""),
     runtimeMode,
     runtimeModes.map((choice) => choice.mode).join(","),
     descriptors
@@ -1030,6 +1054,7 @@ function ModelPickerContent() {
     runtimeModes,
     currentModelLabel: current?.shortName ?? selection?.model ?? null,
     showModelSubtitle: !currentInVisibleRail,
+    routeNote: draftTarget ? null : threadPicks.routeNote,
   };
 
   const railItems = [

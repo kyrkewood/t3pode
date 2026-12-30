@@ -1,3 +1,4 @@
+import { deriveThreadListAsks, type OpenAsk } from "@t3tools/client-runtime/asks/open-asks";
 import { MACHINE_SYMBOLS } from "@t3tools/client-runtime/machine-symbols";
 import { foldSearchText } from "@t3tools/shared/path";
 import { useAtomValue } from "@effect/atom-react";
@@ -195,6 +196,7 @@ import {
   ShowMoreRow,
   ThreadGroupHeader,
 } from "./ThreadListParts.tsx";
+import { OpenAskRow, OpenAsksHeader, sameOpenAsk } from "./OpenAsksRows.tsx";
 import {
   rememberActiveThreadSearch,
   rememberThreadSearch,
@@ -223,6 +225,12 @@ const NO_HARDWARE_COMMANDS: ReadonlyArray<HardwareKeyboardCommand> = [];
 type Rows = {
   shelfGap: null;
   chips: { readonly groups: ReadonlyArray<FilterGroup | ChipButton> };
+  asksHeader: {
+    readonly count: number;
+    readonly expanded: boolean;
+    readonly onToggle: () => void;
+  };
+  ask: { readonly ask: OpenAsk };
   group: Parameters<typeof ThreadGroupHeader>[0] & { readonly sidebarPane: boolean };
   thread: ThreadRowData;
   threadGroup: ThreadRowData;
@@ -278,6 +286,8 @@ const SHELF_PREFERENCE = {
 const chatRenderers: ListRenderers<Rows> = {
   shelfGap: ({ item }) => <View layout={{ height: item.height }} />,
   chips: ({ item }) => <MenuChips groups={item.data.groups} inset={20} />,
+  asksHeader: ({ item }) => <OpenAsksHeader {...item.data} />,
+  ask: ({ item }) => <OpenAskRow ask={item.data.ask} />,
   group: ({ item }) => <ThreadGroupHeader {...item.data} />,
   thread: ({ item }) => <ThreadListRow {...item.data} />,
   threadGroup: ({ item }) => <ThreadListRow {...item.data} />,
@@ -368,6 +378,8 @@ function measureChatRows(
   const renderers: ListRenderers<Rows> = {
     ...chatRenderers,
     chips: measured("chips"),
+    asksHeader: measured("asksHeader"),
+    ask: measured("ask"),
     group: measured("group"),
     thread: measured("thread"),
     threadGroup: measured("threadGroup"),
@@ -403,6 +415,9 @@ function threadRowCellType(
 const rowContent: NonNullable<ListDataSourceConfig<Rows>["isContentEqualByType"]> = {
   shelfGap: () => true,
   chips: (left, right) => left.key === right.key,
+  asksHeader: (left, right) =>
+    left.data.count === right.data.count && left.data.expanded === right.data.expanded,
+  ask: (left, right) => sameOpenAsk(left.data.ask, right.data.ask),
   group: (left, right) =>
     threadGroupHeadingsEqual(left.data.heading, right.data.heading) &&
     left.data.sharedWakeLabelText === right.data.sharedWakeLabelText &&
@@ -898,6 +913,13 @@ function ChatsContent() {
 
   const now = useThreadListNow(threads, focused);
   const layoutTime = threadListLayoutTime({ threads, now, searchQuery: query });
+  const [asksExpanded, setAsksExpanded] = useState(false);
+  const toggleAsks = useCallback(() => setAsksExpanded((current) => !current), []);
+  // Search lists matches, not what is waiting, so the asks step aside as in apps/mobile.
+  const openAsks = useMemo(
+    () => (searching ? null : deriveThreadListAsks(threads, now)),
+    [searching, threads, now],
+  );
   const workingShelfEnabled = preferences.workingShelfEnabled;
   const boringSidebarEnabled = preferences.boringSidebarEnabled;
   const activeReorderDisabled = workingShelfEnabled || boringSidebarEnabled;
@@ -1526,6 +1548,23 @@ function ChatsContent() {
             },
           ]
         : [];
+    const askRows: ListItem<Rows>[] =
+      openAsks === null || openAsks.count === 0
+        ? []
+        : [
+            {
+              type: "asksHeader",
+              key: "open-asks",
+              data: { count: openAsks.count, expanded: asksExpanded, onToggle: toggleAsks },
+            },
+            ...(asksExpanded
+              ? [...openAsks.scheduled, ...openAsks.other].map((ask): ListItem<Rows> => ({
+                  type: "ask",
+                  key: `ask:${ask.key}`,
+                  data: { ask },
+                }))
+              : []),
+          ];
     const listRows: ListItem<Rows>[] = [];
     let includesThread = false;
     for (const entry of items) {
@@ -1655,7 +1694,7 @@ function ChatsContent() {
         },
       });
     }
-    const next: ListItem<Rows>[] = [...chips, ...listRows];
+    const next: ListItem<Rows>[] = [...chips, ...askRows, ...listRows];
     if (gap > 0) {
       const firstShelf = next.findIndex((row) => row.type === "shelf");
       if (firstShelf >= 0) {
@@ -1690,6 +1729,9 @@ function ChatsContent() {
     environmentCount,
     rowChipsKey,
     rowChips,
+    openAsks,
+    asksExpanded,
+    toggleAsks,
     gap,
     items,
     jumpHintByKey,

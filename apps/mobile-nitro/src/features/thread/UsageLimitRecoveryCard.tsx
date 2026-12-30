@@ -1,11 +1,13 @@
+import { useAtomValue } from "@effect/atom-react";
 import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
 import { runAtomCommand, squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
 import {
   limitRecoveryOwnsSnooze,
+  limitStoppedThreads,
   threadLimitNoticeResetAt,
 } from "@t3tools/client-runtime/state/thread-execution";
-import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import { type EnvironmentId, MessageId } from "@t3tools/contracts/baseSchemas";
 import {
   CHATGPT_USAGE_LIMIT_CODE,
   CHATGPT_USAGE_URL,
@@ -17,10 +19,10 @@ import { useState } from "react";
 import { Text, View } from "nitro-ui-renderer";
 
 import { m as mNow, useMessages } from "../../i18n/messages.ts";
-import { copyText, t3Platform } from "../../platform/native.ts";
+import { copyText, randomUUID, t3Platform } from "../../platform/native.ts";
 import { appAtomRegistry } from "../../state/registry.ts";
 import { useDeadlinePassed, useNowAfter } from "../../state/threadList.ts";
-import { threadEnvironment } from "../../state/threads.ts";
+import { environmentThreadShells, threadEnvironment } from "../../state/threads.ts";
 import { Pressable } from "../../ui/Pressable.tsx";
 import { colorWithAlpha, useTheme } from "../../ui/theme.ts";
 import { ProviderIcon } from "../modelPicker/ProviderIcon.tsx";
@@ -79,6 +81,12 @@ function UsageLimitRecoveryCardContent(props: {
       ? thread.snoozedUntil
       : resetAt;
   const displayPassed = useDeadlinePassed(displayAt === null ? null : Date.parse(displayAt));
+  // Counted here and read again when pressed, so the card re-renders only when the count changes.
+  const limitScope = { environmentId, providerInstanceId: thread.providerInstanceId };
+  const stoppedCount = useAtomValue(
+    environmentThreadShells.liveNavigationThreadShellsAtom,
+    (shells) => limitStoppedThreads(shells, limitScope).length,
+  );
   const code = thread.runtime?.lastErrorCode;
   // OpenAI's partner guidelines specify the ChatGPT notice and its action.
   const workspaceLimit = code === CHATGPT_WORKSPACE_USAGE_LIMIT_CODE;
@@ -135,6 +143,40 @@ function UsageLimitRecoveryCardContent(props: {
           mNow(msg("Could not change limit recovery.")),
       );
     }
+  }
+
+  // The thread's own Resume covers one; after an early reset the rest wait on the old time.
+  const canResumeAll = stoppedCount > 1;
+  async function resumeAll() {
+    setPending(true);
+    setError(null);
+    const results = await Promise.all(
+      limitStoppedThreads(
+        appAtomRegistry.get(environmentThreadShells.liveNavigationThreadShellsAtom),
+        limitScope,
+      ).map((stoppedThread) =>
+        runAtomCommand(appAtomRegistry, threadEnvironment.startTurn, {
+          environmentId,
+          input: {
+            creationSource: "mobile",
+            threadId: stoppedThread.id,
+            manualContinuationOfRunId: stoppedThread.latestRun.runId,
+            message: {
+              messageId: MessageId.make(randomUUID()),
+              role: "user",
+              text: "",
+              attachments: [],
+            },
+            runtimeMode: stoppedThread.runtimeMode,
+            interactionMode: stoppedThread.interactionMode,
+            dispatchMode: "start",
+          },
+        }),
+      ),
+    );
+    setPending(false);
+    const failed = results.filter((result) => result._tag === "Failure").length;
+    if (failed > 0) setError(mNow(msg`Could not resume ${{ count: failed }} threads.`));
   }
 
   const action = workspaceLimit
@@ -214,7 +256,7 @@ function UsageLimitRecoveryCardContent(props: {
             {resetText}
           </Text>
         ) : null}
-        {chatGptLimit || canSchedule ? (
+        {chatGptLimit || canSchedule || canResumeAll ? (
           // The margins cancel the 44 pt touch height so the links sit 8 pt under the text.
           <View
             layout={{
@@ -247,6 +289,13 @@ function UsageLimitRecoveryCardContent(props: {
                   onPress={() => void toggle("snooze")}
                 />
               </>
+            ) : null}
+            {canResumeAll ? (
+              <RecoveryAction
+                label={m(msg`Resume all ${{ count: stoppedCount }} now`)}
+                disabled={pending}
+                onPress={() => void resumeAll()}
+              />
             ) : null}
           </View>
         ) : null}

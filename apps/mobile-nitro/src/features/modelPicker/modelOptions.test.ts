@@ -2,7 +2,12 @@ import type { ModelSelection } from "@t3tools/contracts/modelSelection";
 import type { ServerConfig } from "@t3tools/contracts/server";
 import { describe, expect, it } from "vite-plus/test";
 
-import { buildModelOptions, groupByProvider } from "./modelOptions.ts";
+import {
+  buildModelOptions,
+  findModelOption,
+  groupByProvider,
+  withAutoModelOptions,
+} from "./modelOptions.ts";
 
 const makeConfig = (hiddenModels: ReadonlyArray<string>) =>
   ({
@@ -90,5 +95,40 @@ describe("buildModelOptions", () => {
       ["acpRegistry_devin", iconUrl],
       ["codex", null],
     ]);
+  });
+
+  it("leads providers with distinct tiers with Auto, which a saved selection finds", () => {
+    const provider = (instanceId: string, slugs: ReadonlyArray<string>) => ({
+      instanceId,
+      driver: instanceId,
+      enabled: true,
+      installed: true,
+      auth: { status: "authenticated" },
+      models: slugs.map((slug, index) => ({ slug, name: slug, isDefault: index === 0 })),
+    });
+    const config = {
+      providers: [
+        provider("claudeAgent", ["claude-opus-5-5", "claude-haiku-5-5"]),
+        provider("codex", ["gpt-6-astra"]),
+      ],
+      settings: {
+        providerInstances: {},
+        projectSettingsOverrides: {},
+        providerModelPreferences: {},
+      },
+    } as unknown as ServerConfig;
+    const auto = { instanceId: "claudeAgent", model: "t3-auto" } as ModelSelection;
+    const plain = buildModelOptions(config, null, null);
+
+    const options = withAutoModelOptions(config, plain, "Auto");
+
+    expect(options.map((option) => [option.label, option.selection.model])).toEqual([
+      ["Auto", "t3-auto"],
+      ["claude-opus-5-5", "claude-opus-5-5"],
+      ["claude-haiku-5-5", "claude-haiku-5-5"],
+      ["gpt-6-astra", "gpt-6-astra"],
+    ]);
+    expect(findModelOption(config, plain, auto)).toBeNull();
+    expect(findModelOption(config, options, auto)?.label).toBe("Auto");
   });
 });

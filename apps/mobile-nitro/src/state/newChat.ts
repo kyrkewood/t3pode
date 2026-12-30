@@ -29,7 +29,11 @@ import { resolveNewThreadModelSelection } from "@t3tools/shared/usageLimits";
 import * as Atom from "effect/reactivity/Atom";
 import { msg } from "gt-i18n";
 
-import { buildModelOptions, findModelOption } from "../features/modelPicker/modelOptions.ts";
+import {
+  buildModelOptions,
+  findModelOption,
+  withAutoModelOptions,
+} from "../features/modelPicker/modelOptions.ts";
 import { armLiveActivityForLocalWork } from "../features/notifications/pushRegistration.ts";
 import { m as mNow } from "../i18n/messages.ts";
 import { randomUUID } from "../platform/native.ts";
@@ -262,7 +266,11 @@ export async function moveUnsentNewChats(
 
   const sameMachine = to.environmentId === from.environmentId;
   const config = appAtomRegistry.get(serverEnvironment.configValueAtom(to.environmentId));
-  const models = buildModelOptions(config, null, to.projectId);
+  const models = withAutoModelOptions(
+    config,
+    buildModelOptions(config, null, to.projectId),
+    autoModelLabel(),
+  );
   const unsent = readUnsent();
   Atom.batch(() => {
     for (const { key, newChat, picks } of unsent) {
@@ -374,6 +382,8 @@ export function projectSettingsOf(config: ServerConfig | null, project: Environm
   ).settings;
 }
 
+const autoModelLabel = () => mNow(msg({ context: "T3 picks the model" })`Auto`);
+
 /**
  * The model a new thread starts on when the composer has no pick, as apps/mobile resolves it:
  * the project's default, else the model last used for a new chat (`lastUsed`), else the provider
@@ -387,12 +397,14 @@ export function defaultNewThreadModel(
 ): ModelSelection | null {
   const settings = projectSettingsOf(config, project);
   const options = buildModelOptions(config, null, project?.id ?? null);
+  // A saved Auto stays chosen where the catalog has tiers; it is not a catalog row, nor a default.
+  const choices = withAutoModelOptions(config, options, autoModelLabel());
   const projectDefault = settings.defaultModelSelection ?? null;
   const usableDefault =
-    projectDefault !== null && findModelOption(config, options, projectDefault) !== null
+    projectDefault !== null && findModelOption(config, choices, projectDefault) !== null
       ? projectDefault
       : null;
-  const lastOption = findModelOption(config, options, lastUsed);
+  const lastOption = findModelOption(config, choices, lastUsed);
   const usableLast =
     lastUsed !== null &&
     lastOption !== null &&

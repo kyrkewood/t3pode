@@ -15,8 +15,7 @@ import type { ServerConfig as T3ServerConfig } from "@t3tools/contracts/server";
 import { resolveReportedProviderEnabled } from "@t3tools/contracts/settings";
 import { normalizeSelectionOptions } from "@t3tools/shared/model";
 import { withStoredModelOptions } from "@t3tools/client-runtime/model-option-memory";
-import { AUTO_MODEL_SLUG, isAutoModelSelection } from "@t3tools/contracts/modelRouting";
-import { resolveModelRouteTiers } from "@t3tools/shared/modelRouting";
+import { withAutoModelOptions as withSharedAutoModelOptions } from "@t3tools/client-runtime/model-routing";
 import { resolveModelShortName } from "@t3tools/client-runtime/provider-clients";
 import { resolveProvidersForCwd } from "@t3tools/client-runtime/providerSkills";
 import { resolveUnstartedThreadModelSelection } from "@t3tools/client-runtime/state/unstarted-thread-model";
@@ -536,34 +535,19 @@ export function withAutoModelOptions(
   options: ReadonlyArray<ModelOption>,
   label: string,
 ): ReadonlyArray<ModelOption> {
-  const result: ModelOption[] = [];
-  const seen = new Set<string>();
-  for (const option of options) {
-    if (isAutoModelSelection(option.selection)) continue;
-    if (!seen.has(option.providerKey)) {
-      seen.add(option.providerKey);
-      const provider = config?.providers.find(
-        (candidate) => candidate.instanceId === option.providerKey,
-      );
-      if (provider && resolveModelRouteTiers(provider) !== null) {
-        const key = `${provider.instanceId}:${AUTO_MODEL_SLUG}`;
-        result.push({
-          ...option,
-          key,
-          label,
-          shortName: label,
-          subtitle: "",
-          isDefault: false,
-          isLegacy: false,
-          isHidden: false,
-          capabilities: null,
-          selection: { instanceId: provider.instanceId, model: AUTO_MODEL_SLUG },
-        });
-      }
-    }
-    result.push(option);
-  }
-  return result;
+  return withSharedAutoModelOptions(config, options, (lead, selection) => ({
+    ...lead,
+    key: `${selection.instanceId}:${selection.model}`,
+    label,
+    shortName: label,
+    subtitle: "",
+    isDefault: false,
+    isLegacy: false,
+    isHidden: false,
+    canHide: false,
+    capabilities: null,
+    selection,
+  }));
 }
 
 export function groupByProvider(options: ReadonlyArray<ModelOption>): ReadonlyArray<ProviderGroup> {
