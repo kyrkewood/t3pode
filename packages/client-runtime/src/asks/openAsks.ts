@@ -215,7 +215,7 @@ export function splitScheduledAsks(asks: readonly OpenAsk[]): {
 }
 
 /** Reads the mobile Chats list's own row status as an ask, so both agree on what needs the user. */
-export function threadListAskStatus(thread: EnvironmentThreadShell): OpenAskStatus {
+function threadListAskStatus(thread: EnvironmentThreadShell): OpenAskStatus {
   switch (resolveThreadListRowStatus(thread)) {
     case "approval":
       return "approval";
