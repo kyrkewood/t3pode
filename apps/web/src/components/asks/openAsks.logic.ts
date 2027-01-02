@@ -20,6 +20,7 @@ export {
 
 const KIND_BY_PILL: Partial<Record<string, OpenAskKind>> = {
   "Awaiting Input": "input",
+  "Needs you": "input",
   "Pending Approval": "approval",
   "Plan Ready": "plan",
   "Guest Request": "guest",

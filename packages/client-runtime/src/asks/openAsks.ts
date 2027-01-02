@@ -1,7 +1,8 @@
 import type { ScheduledTaskId } from "@t3tools/contracts/baseSchemas";
 import type { OrchestrationV2LatestVisibleMessageSummary } from "@t3tools/contracts/orchestrationV2";
 import {
-  detectAsk,
+  ASK_TAIL_CHARS,
+  detectAskInTail,
   extractMarkerBlock,
   extractNeedsYouLines,
   type DetectedAsk,
@@ -147,7 +148,10 @@ export function deriveOpenAsks(input: {
     const message = thread.source.latestVisibleMessage;
     const readable =
       message?.role === "assistant" && !input.dismissedMessageIds.has(message.id) ? message : null;
-    const detected = readable === null ? null : detectAsk(readable.text);
+    const detected =
+      readable === null
+        ? null
+        : detectAskInTail(readable.text, readable.text.length >= ASK_TAIL_CHARS);
     // The thread's own status says it needs nothing, so only an explicit line can add an ask.
     const kind =
       status === null

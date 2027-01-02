@@ -114,6 +114,9 @@ export function detectAsk(text: string): DetectedAsk | null {
   return summary === null ? null : { kind: "inferred", summary };
 }
 
+/** Length of the message tail shells carry; a tail this long was cut from a longer message. */
+export const ASK_TAIL_CHARS = 2000;
+
 /**
  * Detects an ask in the end of a longer message. The cut is not on a line start and the fence
  * state before it is unknown, so the partial first line is dropped and both fence states are

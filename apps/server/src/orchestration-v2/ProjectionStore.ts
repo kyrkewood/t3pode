@@ -89,6 +89,7 @@ import { applyThreadPullRequestLinkUpdate } from "../sourceControl/threadPullReq
 import { projectTurnItemForWire } from "./WireProjection.ts";
 import * as Digest from "effect/crypto/Digest";
 import * as Stream from "effect/Stream";
+import { ASK_TAIL_CHARS } from "@t3tools/shared/askDetection";
 import * as NodeSqliteClient from "@t3tools/shared/nodeSqliteClient";
 import { HANDOFF_COMMAND_OUTPUT_CHARS } from "@t3tools/provider-core/server/handoffBudget";
 import { makeThreadFind } from "./ThreadFind.ts";
@@ -3179,7 +3180,7 @@ type ShellThreadState = {
 
 // Shells carry only the end of a finished agent message, where Open asks reads a `Needs you:`
 // block. Settled threads and streaming text stay out so hydration and deltas stay small.
-export const SHELL_MESSAGE_TAIL_CHARS = 2000;
+export const SHELL_MESSAGE_TAIL_CHARS = ASK_TAIL_CHARS;
 
 const ShellMessageRow = Schema.Struct({
   id: MessageId,
